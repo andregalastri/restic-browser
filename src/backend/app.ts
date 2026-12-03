@@ -31,15 +31,15 @@ export namespace resticApp {
     return core.invoke<Array<restic.File>>("get_files", { snapshotId, path });
   }
 
-  export function dumpFile(snapshotId: string, file: restic.File): Promise<string> {
-    return core.invoke<string>("dump_file", { snapshotId, file });
-  }
-
   export function dumpFileToTemp(snapshotId: string, file: restic.File): Promise<string> {
     return core.invoke<string>("dump_file_to_temp", { snapshotId, file });
   }
 
-  export function restoreFile(snapshotId: string, file: restic.File): Promise<string> {
-    return core.invoke<string>("restore_file", { snapshotId, file });
+  export function restoreFile(
+    snapshotId: string,
+    file: restic.File,
+    originalLocation: boolean,
+  ): Promise<string> {
+    return core.invoke<string>("restore_file", { snapshotId, file, originalLocation });
   }
 }

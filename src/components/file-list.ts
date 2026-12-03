@@ -109,68 +109,32 @@ export class ResticBrowserFileList extends MobxLitElement {
     });
   }
 
-  private _dumpFile(file: restic.File): void {
+  private _recoverFile(file: restic.File, originalLocation: boolean): void {
     appState
-      .dumpFile(file)
+      .restoreFile(file, originalLocation)
       .then((path) => {
         if (path) {
           Notification.show(
             html`<p>
-              Successfully dumped '${file.name}' to 
-                <a href=${path} @click=${(e: Event) => {
-                  e.preventDefault();
-                  resticApp.openFileOrUrl(path).catch((_err) => {
-                    // ignore
-                  });
-                }}>
-                  ${path}
-                </a>
-             </p>`,
+            Cópia recuperada em
+            <a href=${path} @click=${(event: Event) => {
+              event.preventDefault();
+              resticApp.openFileOrUrl(path).catch(() => {});
+            }}>${path}</a>
+          </p>`,
             {
               position: "bottom-center",
-              duration: 10000,
+              duration: 15000,
               theme: "info",
             },
           );
         }
       })
       .catch((err) => {
-        Notification.show(`Dump operation of '${file.name}' failed: ${err.message || err}`, {
+        Notification.show(`Não foi possível recuperar '${file.name}': ${err.message || err}`, {
           position: "middle",
           theme: "error",
-        });
-      });
-  }
-
-  private _restoreFile(file: restic.File): void {
-    appState
-      .restoreFile(file)
-      .then((path) => {
-        if (path) {
-          Notification.show(
-            html`<p>
-              Successfully restored '${file.name}' to 
-                <a href=${path} @click=${(e: Event) => {
-                  e.preventDefault();
-                  resticApp.openFileOrUrl(path).catch((_err) => {
-                    // ignore
-                  });
-                }}>
-                  ${path}
-                </a>
-             </p>`,
-            {
-              position: "bottom-center",
-              duration: 10000,
-              theme: "info",
-            },
-          );
-        }
-      })
-      .catch((err) => {
-        Notification.show(`Restore operation of '${file.name}' failed: ${err.message || err}`, {
-          position: "middle",
-          theme: "error",
+          duration: 15000,
         });
       });
   }
@@ -263,9 +227,9 @@ export class ResticBrowserFileList extends MobxLitElement {
     const isOpenFileShortcut =
       !event.ctrlKey && (["Space", "Enter"].includes(event.code) || event.key === "o");
 
-    const isDumpFileShortcut = !event.ctrlKey && ["d"].includes(event.key);
+    const isRecoverElsewhereShortcut = !event.ctrlKey && ["d"].includes(event.key);
 
-    const isRestoreFileShortcut = !event.ctrlKey && ["r"].includes(event.key);
+    const isRecoverOriginalShortcut = !event.ctrlKey && ["r"].includes(event.key);
 
     if (isOpenFileShortcut) {
       if (selectedFile.type === "dir") {
@@ -274,14 +238,14 @@ export class ResticBrowserFileList extends MobxLitElement {
         this._openFile(selectedFile);
       }
       event.preventDefault();
-    } else if (isDumpFileShortcut) {
+    } else if (isRecoverElsewhereShortcut) {
       if (selectedFile.name !== "..") {
-        this._dumpFile(selectedFile);
+        this._recoverFile(selectedFile, false);
         event.preventDefault();
       }
-    } else if (isRestoreFileShortcut) {
+    } else if (isRecoverOriginalShortcut) {
       if (selectedFile.name !== "..") {
-        this._restoreFile(selectedFile);
+        this._recoverFile(selectedFile, true);
         event.preventDefault();
       }
     }
@@ -292,33 +256,35 @@ export class ResticBrowserFileList extends MobxLitElement {
     _column: GridColumn<restic.File>,
     model: GridItemModel<restic.File>,
   ) {
-    const dumpButton = html`
-      <vaadin-button 
+    const recoverElsewhereButton = html`
+      <vaadin-button
           .tabindex=${null}
-          title="Dump file/folder contents as zip file" 
-          theme="small secondary icon" 
+          title="Recuperar em outra pasta… (D) — cria uma cópia com a hash do snapshot"
+          aria-label="Recuperar em outra pasta"
+          theme="small secondary icon"
           style="height: 1.5rem; margin: unset; padding: 0;"
-          @click=${() => this._dumpFile(model.item)}>
+          @click=${() => this._recoverFile(model.item, false)}>
         <vaadin-icon icon="vaadin:download"></vaadin-icon>
       </vaadin-button>
     `;
-    const restoreButton = html`
-      <vaadin-button 
+    const recoverOriginalButton = html`
+      <vaadin-button
           .tabindex=${null}
-          title="Restore file/folder contents" 
-          theme="small secondary icon" 
+          title="Recuperar na pasta original (R) — cria uma cópia com a hash do snapshot"
+          aria-label="Recuperar na pasta original"
+          theme="small secondary icon"
           style="height: 1.5rem; margin: unset; padding: 0;"
-          @click=${() => this._restoreFile(model.item)}>
-        <vaadin-icon icon="lumo:undo"></vaadin-icon>
+          @click=${() => this._recoverFile(model.item, true)}>
+        <vaadin-icon icon="vaadin:time-backward"></vaadin-icon>
       </vaadin-button>
     `;
     if (model.item.type === "dir") {
       const setRootpathButton = html`
-        <vaadin-button 
+        <vaadin-button
           .tabindex=${null}
           title="Switch to directory"
-          theme="small primary icon" 
-          style="height: 1.5rem; margin: unset; padding: 0;" 
+          theme="small primary icon"
+          style="height: 1.5rem; margin: unset; padding: 0;"
           @click=${() => this._setRootPath(model.item.path)}>
           <vaadin-icon icon="vaadin:level-right"></vaadin-icon>
         </vaadin-button>
@@ -334,8 +300,8 @@ export class ResticBrowserFileList extends MobxLitElement {
         render(
           html`
             ${setRootpathButton}
-            ${dumpButton}
-            ${restoreButton}
+            ${recoverElsewhereButton}
+            ${recoverOriginalButton}
           `,
           root,
         );
@@ -343,16 +309,16 @@ export class ResticBrowserFileList extends MobxLitElement {
     } else {
       render(
         html`
-          <vaadin-button 
-              .tabindex=${null} 
+          <vaadin-button
+              .tabindex=${null}
               title="Open file content with the system's default app"
-              theme="small secondary icon" 
-              style="height: 1.5rem; margin: unset;padding: 0;" 
+              theme="small secondary icon"
+              style="height: 1.5rem; margin: unset;padding: 0;"
               @click=${() => this._openFile(model.item)}>
             <vaadin-icon icon="lumo:eye"></vaadin-icon>
           </vaadin-button>
-          ${dumpButton}
-          ${restoreButton}
+          ${recoverElsewhereButton}
+          ${recoverOriginalButton}
         `,
         root,
       );
@@ -367,9 +333,9 @@ export class ResticBrowserFileList extends MobxLitElement {
     if (model.item.type === "dir") {
       render(
         html`
-          <vaadin-button 
-              .tabindex=${null} 
-              theme="small tertiary icon" 
+          <vaadin-button
+              .tabindex=${null}
+              theme="small tertiary icon"
               style="height: 1.25rem; margin: unset; padding: 0;">
             <vaadin-icon icon="vaadin:folder"
               style="margin-bottom: 2px; color: var(--lumo-contrast-50pct);">
@@ -455,7 +421,7 @@ export class ResticBrowserFileList extends MobxLitElement {
       flex-direction: column;
     }
     #header {
-      align-items: center; 
+      align-items: center;
       background: var(--lumo-shade-10pct);
       padding: 4px;
     }
@@ -471,7 +437,7 @@ export class ResticBrowserFileList extends MobxLitElement {
       padding-right: 4px;
     }
     #loading {
-      height: 100%; 
+      height: 100%;
       align-items: center;
       justify-content: center;
     }
@@ -505,7 +471,7 @@ export class ResticBrowserFileList extends MobxLitElement {
     const header = html`
       <vaadin-horizontal-layout id="header">
         <strong id="title">Files</strong>
-        <vaadin-button id="rootPathButton" theme="icon small secondary" 
+        <vaadin-button id="rootPathButton" theme="icon small secondary"
             @click=${() => this._setRootPath(this._parentRootPath(this._rootPath) || "/")}
             .disabled=${!this._parentRootPath(this._rootPath)}
             .hidden=${!appState.selectedSnapshotID}>
@@ -515,16 +481,16 @@ export class ResticBrowserFileList extends MobxLitElement {
               : html`<vaadin-icon icon="vaadin:level-up"></vaadin-icon>`
           }
         </vaadin-button>
-        <vaadin-text-field 
+        <vaadin-text-field
           id="rootPath"
           theme="small"
           placeholder="/"
           value=${this._rootPath}
-          .disabled=${appState.isLoadingFiles > 0} 
+          .disabled=${appState.isLoadingFiles > 0}
           .hidden=${!appState.selectedSnapshotID}
           @change=${(event: CustomEvent) => {
             this._setRootPath((event.target as HTMLInputElement).value);
-          }} 
+          }}
           clear-button-visible
         >
           <vaadin-icon slot="prefix" icon="vaadin:folder"></vaadin-icon>
@@ -539,7 +505,7 @@ export class ResticBrowserFileList extends MobxLitElement {
       }
       return html`
         ${header}
-        <restic-browser-error-message 
+        <restic-browser-error-message
           type=${appState.selectedSnapshotID ? "error" : "info"}
           message=${errorMessage}>
         </restic-browser-error-message>
@@ -550,7 +516,7 @@ export class ResticBrowserFileList extends MobxLitElement {
       ${header}
       <vaadin-grid
         id="grid"
-        theme="compact no-border small" 
+        theme="compact no-border small"
         .dataProvider=${this._fileDataProvider.provider}
         .selectedItems=${this._selectedFiles}
         @active-item-changed=${this._activeItemChanged}
@@ -565,11 +531,11 @@ export class ResticBrowserFileList extends MobxLitElement {
           .renderer=${this._sizeRenderer}></vaadin-grid-sort-column>
         <vaadin-grid-sort-column .flexGrow=${0} .width=${"6rem"} path="mode"
           .renderer=${this._modeRenderer}></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="mtime" 
+        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="mtime"
           .renderer=${this._mTimeRenderer}></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="atime" 
+        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="atime"
           .renderer=${this._aTimeRenderer}></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="ctime" 
+        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="ctime"
           .renderer=${this._cTimeRenderer}></vaadin-grid-sort-column>
       </vaadin-grid>
     `;

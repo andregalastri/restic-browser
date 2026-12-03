@@ -8,7 +8,30 @@ Built with [Tauri](https://tauri.app), based on leaanthony's [Restoric](https://
 
 Older versions of the restic browser were built using [Wails2](https://wails.io). The latest release based on Wails is [v0.2.6](https://github.com/emuell/restic-browser/releases/tag/v0.2.6). 
 
-## Download
+## Alterações deste fork
+
+Este fork recupera **cópias identificadas pelos primeiros oito caracteres do
+snapshot**, preservando a versão atual do arquivo:
+
+| Botão | Ação |
+|---|---|
+| Olho | Visualizar o arquivo, como no projeto original |
+| Relógio com seta circular / `R` | Recuperar uma cópia na pasta original |
+| Seta para baixo / `D` | Escolher outra pasta para a cópia |
+
+`texto.txt` vira `texto-a3d1cc12.txt`. Se esse nome existir, a nova cópia será
+`texto-a3d1cc12-2.txt`, e assim por diante. Uma pasta recebe o sufixo apenas no
+nome principal; os nomes e as subpastas dentro dela são preservados. A árvore
+acima do item selecionado não é recriada, e as recuperações não são ZIPs.
+
+O local original precisa ser válido no computador onde este aplicativo está
+rodando. Um caminho Windows não é convertido em uma pasta `/C` no Linux.
+Para raízes de unidades ou backups de outro sistema, escolha outra pasta.
+
+Veja [como compilar e testar no Windows](./BUILDING_WINDOWS.md).
+Os downloads originais abaixo não incluem as alterações deste fork.
+
+## Download (projeto original)
 
 Prebuilt binaries for **Windows**, **macOS** and **Linux** can be downloaded from the [GitHub releases](https://github.com/emuell/restic-browser/releases) page.
 
@@ -20,8 +43,8 @@ On **Windows**, restic-browser can also be installed and updated via [winget](ht
 This is not a fullblown restic backup GUI - it only allows you to *browse* existing repositories!
 
 * *Displays* contents (snapshots, files) from local and remote restic repositories.
-* *Dumps* selected files or folders (as a zip archive) to a desired location.
-* *Restores* selected files or folders to a desired location.
+* *Recovers* selected files or folders as snapshot-labelled copies, beside the original or in a chosen folder.
+* *Preserves* existing items and uses numbered names for repeated recoveries.
 * *Opens* selected files by moving them to TEMP, then opens them with your operating system's default programs.
 
 ![Screenshot](./screenshot.png "Restic Browser")
@@ -41,8 +64,8 @@ The UI is navigatable via keyboard shortcuts. To change the focus area, hit `Tab
 ### File-List
 - `Arrow keys`, `Page Up/Down`, `Home/End`: Change selected file
 - `o` or `Enter` or `Space`: Open selected file or folder
-- `d`: Dump selected file or folder as zip file
-- `r`: Restore selected file or folder
+- `d`: Recover a snapshot-labelled copy in another folder
+- `r`: Recover a snapshot-labelled copy in the original folder
 
 
 ## Arguments

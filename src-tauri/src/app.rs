@@ -1,11 +1,16 @@
-use std::{collections::HashSet, fs, path::PathBuf, sync::RwLock};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    path::PathBuf,
+    sync::RwLock,
+};
 
 use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 
 use semver::Version;
 
-use crate::restic::{self};
+use crate::{recovery, restic};
 
 // -------------------------------------------------------------------------------------------------
 
@@ -15,6 +20,7 @@ pub struct AppState {
     restic: restic::Program,
     location: restic::Location,
     snapshot_ids: HashSet<String>,
+    snapshot_paths: HashMap<String, Vec<String>>,
     temp_dir: PathBuf,
 }
 
@@ -25,6 +31,7 @@ impl AppState {
             restic,
             location,
             snapshot_ids,
+            snapshot_paths: HashMap::new(),
             temp_dir,
         }
     }
@@ -123,12 +130,17 @@ impl SharedAppState {
         Ok(())
     }
 
-    /// update `snapshot_ids` property in the shared app state.
-    fn update_snapshot_ids(&self, snapshot_ids: HashSet<String>) -> Result<(), String> {
-        self.state
+    /// Keep IDs and original source paths from the same snapshot listing.
+    fn update_snapshots(&self, snapshots: &[restic::Snapshot]) -> Result<(), String> {
+        let mut state = self
+            .state
             .try_write()
-            .map_err(|err| format!("Failed to update app state: {err}"))?
-            .snapshot_ids = snapshot_ids;
+            .map_err(|err| format!("Failed to update app state: {err}"))?;
+        state.snapshot_ids = snapshots.iter().map(|s| s.id.clone()).collect();
+        state.snapshot_paths = snapshots
+            .iter()
+            .map(|s| (s.id.clone(), s.paths.clone()))
+            .collect();
         Ok(())
     }
 }
@@ -219,11 +231,7 @@ pub fn get_snapshots(
     let snapshots = serde_json::from_str::<Vec<restic::Snapshot>>(&command_output)
         .map_err(|err| err.to_string())?;
     // update snapshot cache
-    let mut snapshot_ids = HashSet::new();
-    for v in &snapshots {
-        snapshot_ids.insert(v.id.clone());
-    }
-    app_state.update_snapshot_ids(snapshot_ids)?;
+    app_state.update_snapshots(&snapshots)?;
     // return snapshots
     Ok(snapshots)
 }
@@ -263,77 +271,6 @@ pub fn get_files(
         files.push(file);
     }
     Ok(files)
-}
-
-#[tauri::command(async)]
-pub fn dump_file(
-    snapshot_id: String,
-    file: restic::File,
-    app_state: tauri::State<SharedAppState>,
-    app_window: tauri::Window,
-) -> Result<String, String> {
-    // unwrap app state
-    let state = app_state.get()?;
-    state.verify_restic_path()?;
-    state.verify_location()?;
-    state.verify_snapshot(&snapshot_id)?;
-    // set target dir
-    let folder = app_window
-        .dialog()
-        .file()
-        .set_title("Please select a target directory")
-        .blocking_pick_folder()
-        .and_then(|f| f.into_path().ok());
-    if folder.is_none() {
-        // user cancelled dialog
-        return Ok(String::new());
-    }
-    let target_folder = folder.unwrap();
-    let target_file_name = if file.type_ == "dir" {
-        target_folder.join(file.name.clone() + ".zip")
-    } else {
-        target_folder.join(file.name.clone())
-    };
-    // confirm overwriting
-    if target_file_name.exists() {
-        // confirm overwriting
-        let confirmed = app_window
-            .dialog()
-            .message(format!(
-                "The target file '{}' already exists.\n
-Are you sure that you want to overwrite the existing file(s)?",
-                target_file_name.display()
-            ))
-            .title("Overwrite existing file?")
-            .buttons(tauri_plugin_dialog::MessageDialogButtons::YesNo)
-            .blocking_show();
-        if !confirmed {
-            return Err(format!(
-                "target file '{}' already exists",
-                target_file_name.display()
-            ));
-        }
-        fs::remove_file(target_file_name.clone())
-            .map_err(|err| format!("Failed to remove target file: {err}"))?;
-    }
-    // run dump command
-    log::info!(
-        "Dumping file '{}' from snapshot '{}'...",
-        file.name,
-        snapshot_id
-    );
-    let target_file = fs::File::create(target_file_name.clone())
-        .map_err(|err| format!("Failed to create target file: {err}"))?;
-    state
-        .restic
-        .run_redirected(
-            &state.location,
-            &["dump", "-a", "zip", &snapshot_id, &file.path],
-            target_file,
-            None,
-        )
-        .map_err(|err| err.to_string())?;
-    Ok(target_file_name.to_string_lossy().to_string())
 }
 
 #[tauri::command(async)]
@@ -378,65 +315,51 @@ pub fn dump_file_to_temp(
 pub fn restore_file(
     snapshot_id: String,
     file: restic::File,
+    original_location: bool,
     app_state: tauri::State<SharedAppState>,
     app_window: tauri::Window,
 ) -> Result<String, String> {
-    // unwrap app state
     let state = app_state.get()?;
     state.verify_restic_path()?;
     state.verify_location()?;
     state.verify_snapshot(&snapshot_id)?;
-    // set target dir
-    let folder = app_window
-        .dialog()
-        .file()
-        .set_title("Please select a target directory")
-        .blocking_pick_folder()
-        .and_then(|f| f.into_path().ok());
-    if folder.is_none() {
-        // user cancelled dialog
-        return Ok(String::new());
-    }
-    let target_file_name = folder.unwrap().join(file.name.clone());
-    if target_file_name.exists() {
-        // confirm overwriting
-        let confirmed = app_window
-            .dialog()
-            .message(format!(
-                "The target directory or file '{}' already exists.\n
-Are you sure that you want to overwrite the existing file(s)?",
-                target_file_name.display()
-            ))
-            .title("Overwrite existing directory or file?")
-            .buttons(tauri_plugin_dialog::MessageDialogButtons::YesNo)
-            .blocking_show();
-        if !confirmed {
-            return Err(format!(
-                "target file or directory '{}' already exists",
-                target_file_name.display()
-            ));
-        }
-    }
-    // run restore command
-    log::info!(
-        "Restoring file '{}' from snapshot '{}'...",
-        file.name,
-        snapshot_id
-    );
-    state
+    if state
         .restic
-        .run(
-            &state.location,
-            &[
-                "restore",
-                &snapshot_id,
-                "--target",
-                &target_file_name.to_string_lossy(),
-                "--include",
-                &file.path,
-            ],
-            None,
-        )
-        .map_err(|err| err.to_string())?;
-    Ok(target_file_name.to_string_lossy().to_string())
+        .restic_version()
+        .as_ref()
+        .is_some_and(|v| v < &Version::new(0, 16, 0))
+    {
+        return Err("Recovery requires restic 0.16.0 or newer".into());
+    }
+    let selection =
+        recovery::Selection::new(&snapshot_id, &file.path, &file.name, file.type_ == "dir")?;
+    let parent = if original_location {
+        let paths = state
+            .snapshot_paths
+            .get(&snapshot_id)
+            .ok_or("The snapshot's original source paths are unavailable")?;
+        recovery::original_parent(&file.path, paths, recovery::Platform::current())?
+    } else {
+        let folder = app_window
+            .dialog()
+            .file()
+            .set_title("Escolha a pasta para a cópia recuperada")
+            .blocking_pick_folder()
+            .and_then(|f| f.into_path().ok());
+        let Some(folder) = folder else {
+            return Ok(String::new());
+        };
+        folder
+    };
+    log::info!(
+        "Recovering '{}' from snapshot '{}' to '{}'",
+        file.path,
+        snapshot_id,
+        parent.display()
+    );
+    let target = recovery::recover(&selection, &parent, |args| {
+        let args: Vec<_> = args.iter().map(String::as_str).collect();
+        state.restic.run(&state.location, &args, None).map(|_| ())
+    })?;
+    Ok(target.to_string_lossy().into_owned())
 }

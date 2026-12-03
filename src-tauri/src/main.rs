@@ -27,6 +27,7 @@ use tauri_plugin_window_state::StateFlags;
 
 mod app;
 mod restic;
+mod recovery;
 
 // -------------------------------------------------------------------------------------------------
 
@@ -279,7 +280,6 @@ fn create_application() -> Result<tauri::App, Box<dyn std::error::Error>> {
             app::open_repository,
             app::get_files,
             app::get_snapshots,
-            app::dump_file,
             app::dump_file_to_temp,
             app::restore_file
         ])
