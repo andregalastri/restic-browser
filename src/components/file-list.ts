@@ -99,7 +99,7 @@ export class ResticBrowserFileList extends MobxLitElement {
       Notification.show(`Não foi possível abrir o arquivo do backup: ${err.message || err}`, {
         position: "middle",
         theme: "error",
-        duration: 10000,
+        duration: 3000,
       });
     });
   }
@@ -129,7 +129,7 @@ export class ResticBrowserFileList extends MobxLitElement {
         Notification.show(`Não foi possível recuperar '${file.name}': ${err.message || err}`, {
           position: "middle",
           theme: "error",
-          duration: 15000,
+          duration: 3000,
         });
       });
   }

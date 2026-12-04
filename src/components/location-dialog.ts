@@ -308,7 +308,7 @@ export class ResticBrowserLocationDialog extends MobxLitElement {
       Notification.show("Informe um nome para o perfil", {
         position: "middle",
         theme: "info",
-        duration: 2000,
+        duration: 3000,
       });
       return false;
     }

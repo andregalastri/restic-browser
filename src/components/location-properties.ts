@@ -315,6 +315,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
           {
             position: "bottom-center",
             theme: "error",
+            duration: 3000,
           },
         );
       });
@@ -352,6 +353,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
           {
             position: "bottom-center",
             theme: "error",
+            duration: 3000,
           },
         );
       });
@@ -387,6 +389,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
                   {
                     position: "bottom-center",
                     theme: "error",
+                    duration: 3000,
                   },
                 );
               });
@@ -399,6 +402,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
           {
             position: "bottom-center",
             theme: "error",
+            duration: 3000,
           },
         );
       });
