@@ -1,11 +1,11 @@
 import { MobxLitElement } from "@adobe/lit-mobx";
 import { dialogFooterRenderer } from "@vaadin/dialog/lit";
-import { Notification } from "@vaadin/notification";
 import { type CSSResultGroup, css, html, render, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import * as mobx from "mobx";
 
 import { appState } from "../states/app-state";
+import { showNotification } from "../utils/notification";
 import { Location } from "../states/location";
 import type { LocationPreset } from "../states/location-preset";
 import type { ResticBrowserLocationProperties } from "./location-properties";
@@ -305,7 +305,7 @@ export class ResticBrowserLocationDialog extends MobxLitElement {
       this._editingPreset = false;
       return true;
     } else {
-      Notification.show("Informe um nome para o perfil", {
+      showNotification("Informe um nome para o perfil", {
         position: "middle",
         theme: "info",
         duration: 3000,

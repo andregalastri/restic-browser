@@ -6,7 +6,6 @@ import type {
   GridColumn,
   GridItemModel,
 } from "@vaadin/grid";
-import { Notification } from "@vaadin/notification";
 import { css, html, type PropertyValues, render } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
 import * as mobx from "mobx";
@@ -15,6 +14,7 @@ import prettyBytes from "pretty-bytes";
 import { resticApp } from "../backend/app";
 import type { restic } from "../backend/restic";
 import { appState } from "../states/app-state";
+import { showNotification } from "../utils/notification";
 
 import "./error-message";
 import "./spinner";
@@ -96,7 +96,7 @@ export class ResticBrowserFileList extends MobxLitElement {
 
   private _openFile(file: restic.File): void {
     appState.openFile(file).catch((err) => {
-      Notification.show(`Não foi possível abrir o arquivo do backup: ${err.message || err}`, {
+      showNotification(`Não foi possível abrir o arquivo do backup: ${err.message || err}`, {
         position: "middle",
         theme: "error",
         duration: 3000,
@@ -109,7 +109,7 @@ export class ResticBrowserFileList extends MobxLitElement {
       .restoreFile(file, originalLocation)
       .then((path) => {
         if (path) {
-          Notification.show(
+          showNotification(
             html`<p>
             Cópia recuperada em
             <a href=${path} @click=${(event: Event) => {
@@ -126,7 +126,7 @@ export class ResticBrowserFileList extends MobxLitElement {
         }
       })
       .catch((err) => {
-        Notification.show(`Não foi possível recuperar '${file.name}': ${err.message || err}`, {
+        showNotification(`Não foi possível recuperar '${file.name}': ${err.message || err}`, {
           position: "middle",
           theme: "error",
           duration: 3000,

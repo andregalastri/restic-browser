@@ -1,12 +1,12 @@
 import { MobxLitElement } from "@adobe/lit-mobx";
 import { type DialogFilter, open } from "@tauri-apps/plugin-dialog";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { Notification } from "@vaadin/notification";
 import { type CSSResultGroup, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import * as mobx from "mobx";
 
 import { appState } from "../states/app-state";
+import { showNotification } from "../utils/notification";
 import { Location } from "../states/location";
 import { decodeTextData } from "../utils/text-encoding";
 
@@ -310,7 +310,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
         }
       })
       .catch((err) => {
-        Notification.show(
+        showNotification(
           `Não foi possível abrir a janela de seleção de arquivos: '${err.message || err}'`,
           {
             position: "bottom-center",
@@ -348,7 +348,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
         }
       })
       .catch((err) => {
-        Notification.show(
+        showNotification(
           `Não foi possível abrir a janela de seleção de arquivos: '${err.message || err}'`,
           {
             position: "bottom-center",
@@ -384,7 +384,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
                 })(fileContent);
               })
               .catch((err) => {
-                Notification.show(
+                showNotification(
                   `Não foi possível ler o arquivo de senha: '${err.message || err}'`,
                   {
                     position: "bottom-center",
@@ -397,7 +397,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
         }),
       )
       .catch((err) => {
-        Notification.show(
+        showNotification(
           `Não foi possível abrir a janela de seleção de arquivos: '${err.message || err}'`,
           {
             position: "bottom-center",
