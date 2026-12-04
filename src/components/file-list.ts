@@ -216,6 +216,7 @@ export class ResticBrowserFileList extends MobxLitElement {
     _column: GridColumn<restic.File>,
     model: GridItemModel<restic.File>,
   ) {
+    const isDriveRoot = model.item.type === "dir" && /^\/[a-z]\/?$/i.test(model.item.path);
     const recoverElsewhereButton = html`
       <vaadin-button
           tabindex="-1"
@@ -239,7 +240,7 @@ export class ResticBrowserFileList extends MobxLitElement {
       </vaadin-button>
     `;
     render(
-      model.item.name === ".."
+      model.item.name === ".." || isDriveRoot
         ? html``
         : html`
             ${model.item.type !== "dir" ? html`
