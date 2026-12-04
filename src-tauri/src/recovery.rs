@@ -82,10 +82,15 @@ impl Selection {
     pub fn restore_args(&self, staging: &Path) -> Vec<String> {
         let mut literal = String::from("/");
         for c in self.name.chars() {
-            if matches!(c, '\\' | '[' | ']' | '*' | '?') {
-                literal.push('\\');
+            // Restic uses the host's filepath matcher: on Windows a backslash
+            // is a separator, not an escape. Character classes are portable.
+            // A closing ']' outside a class is already a literal character.
+            match c {
+                '[' => literal.push_str("[[]"),
+                '*' => literal.push_str("[*]"),
+                '?' => literal.push_str("[?]"),
+                _ => literal.push(c),
             }
-            literal.push(c);
         }
         vec![
             "restore".into(),
@@ -304,7 +309,19 @@ mod tests {
         let selection = file("Relatório [2026].txt");
         let args = selection.restore_args(Path::new("output"));
         assert_eq!(args[1], format!("{ID}:/C/Docs"));
-        assert_eq!(args[5], "/Relatório \\[2026\\].txt");
+        assert_eq!(args[5], "/Relatório [[]2026].txt");
+        assert_eq!(
+            file("[one][two].txt").restore_args(Path::new("out"))[5],
+            "/[[]one][[]two].txt"
+        );
+        assert_eq!(
+            file("closing].txt").restore_args(Path::new("out"))[5],
+            "/closing].txt"
+        );
+        assert_eq!(
+            file("literal*?.txt").restore_args(Path::new("out"))[5],
+            "/literal[*][?].txt"
+        );
         assert!(Selection::new(ID, "/C/../secret", "secret", false).is_err());
         assert!(Selection::new(ID, "/C/Docs/file", "different", false).is_err());
         assert!(Selection::new(ID, "/", "", true).is_err());
@@ -441,6 +458,14 @@ mod tests {
         fs::write(folder.join("nested/inside.txt"), "nested backup").unwrap();
         let file_name = "Relatório [2026].txt";
         fs::write(source.join(file_name), "backup version").unwrap();
+        // Unescaped bracket patterns can match these different items instead.
+        fs::write(source.join("Relatório 2.txt"), "not the selected file").unwrap();
+        fs::create_dir(source.join("Folder o")).unwrap();
+        fs::write(
+            source.join("Folder o/unrelated.txt"),
+            "not the selected folder",
+        )
+        .unwrap();
         fs::write(source.join("unrelated.txt"), "do not recover this").unwrap();
         let modified = fs::metadata(source.join(file_name))
             .unwrap()
@@ -495,6 +520,11 @@ mod tests {
             let args: Vec<_> = args.iter().map(String::as_str).collect();
             let result = run(&args);
             if result.status.success() {
+                assert_eq!(
+                    fs::read_dir(Path::new(args[3])).unwrap().count(),
+                    1,
+                    "The restore must select only the exact file or folder"
+                );
                 Ok(())
             } else {
                 Err(String::from_utf8_lossy(&result.stderr).into_owned())
