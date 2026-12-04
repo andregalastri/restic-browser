@@ -72,19 +72,22 @@ class AppState {
           this.openRepository();
         }
       } catch (err: any) {
-        console.error("Failed to fetch default location: '%s'", err.message || String(err));
+        console.error("Não foi possível obter a conexão padrão: '%s'", err.message || String(err));
       }
 
       // auto-load location presets from config dir
       try {
         await this._autoLoadPresets();
       } catch (err: any) {
-        console.warn("Failed to load location presets file: '%s'", err.message || String(err));
+        console.warn(
+          "Não foi possível carregar o arquivo de perfis salvos: '%s'",
+          err.message || String(err),
+        );
       }
       // auto-save location presets to config dir on changes
       this._autoSavePresets();
     })().catch((err) => {
-      console.error("Failed to initialize appState: '%s'", err.message || String(err));
+      console.error("Não foi possível inicializar o aplicativo: '%s'", err.message || String(err));
     });
   }
 
@@ -93,7 +96,7 @@ class AppState {
   setSelectedLocationPreset(locationPreset: LocationPreset): void {
     console.assert(
       this.locationPresets.includes(locationPreset),
-      "Trying to select an invalid location preset",
+      "Tentativa de selecionar um perfil inválido",
     );
     this.selectedLocationPreset = locationPreset;
   }
@@ -118,7 +121,7 @@ class AppState {
         this.selectedLocationPreset = this.locationPresets[0];
       }
     } else {
-      console.error("Trying to delete the first location preset");
+      console.error("Tentativa de excluir o perfil de nova conexão");
     }
   }
 
@@ -179,7 +182,7 @@ class AppState {
   setNewSnapshotId(id: string): void {
     console.assert(
       this.snapShots.find((s) => s.id === id) !== undefined,
-      "Trying to select an invalid snapshot",
+      "Tentativa de selecionar uma versão de backup inválida",
     );
     this.selectedSnapshotID = id;
   }
@@ -189,7 +192,7 @@ class AppState {
   fetchFiles(rootPath: string): Promise<restic.File[]> {
     const selectedSnapshotID = this.selectedSnapshotID;
     if (!selectedSnapshotID) {
-      return Promise.reject(new Error("No snapshot selected"));
+      return Promise.reject(new Error("Nenhuma versão do backup selecionada"));
     }
     // do we got cached files for this snapshot and path?
     const cachedFiles = this._getCachedFiles(selectedSnapshotID, rootPath);
@@ -325,7 +328,7 @@ class AppState {
       const textContent = decodeTextData(fileContent);
       const presetsObject = JSON.parse(textContent);
       if (!Array.isArray(presetsObject)) {
-        throw "Content is not an array";
+        throw "O conteúdo não é uma lista";
       }
       // NB: keep first entry: it is used as new location template
       mobx.runInAction(() =>
@@ -351,7 +354,10 @@ class AppState {
         writeFile("presets.json", fileContent, {
           baseDir: BaseDirectory.AppConfig,
         }).catch((err) => {
-          console.error("Failed to save location presets: '%s'", err.message || String(err));
+          console.error(
+            "Não foi possível salvar os perfis de conexão: '%s'",
+            err.message || String(err),
+          );
         });
       },
       { delay: 500 },

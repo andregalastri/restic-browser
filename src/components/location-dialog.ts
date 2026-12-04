@@ -132,7 +132,7 @@ export class ResticBrowserLocationDialog extends MobxLitElement {
           <vaadin-button 
             theme="primary"
             @click=${this._handleShowSavePresetDialog}
-          > Save as new Preset
+          > Salvar como novo perfil
           </vaadin-button>
         </vaadin-horizontal-layout>
       `;
@@ -141,7 +141,7 @@ export class ResticBrowserLocationDialog extends MobxLitElement {
         <vaadin-horizontal-layout id="locationPropertyButtons">
           <vaadin-button theme="primary" 
             @click=${this._handleStartEditingPreset}
-          > Edit
+          > Editar
           </vaadin-button>
         </vaadin-horizontal-layout>
       `;
@@ -151,12 +151,12 @@ export class ResticBrowserLocationDialog extends MobxLitElement {
             <vaadin-button 
               theme="primary" 
               @click=${this._handleFinishEditingPreset}
-            > Save
+            > Salvar
             </vaadin-button>
             <div style="width: 4px"></div>
             <vaadin-button 
               @click=${this._handleCancelEditingPreset}
-            > Cancel
+            > Cancelar
             </vaadin-button>
           </vaadin-horizontal-layout>
         `;
@@ -186,21 +186,21 @@ export class ResticBrowserLocationDialog extends MobxLitElement {
         <div style="flex-grow: 1"></div>
         <vaadin-button 
           @click=${this._handleMainDialogCancel}
-        > Cancel 
+        > Cancelar
         </vaadin-button>
         <div style="width: 4px"></div>
         <vaadin-button 
           theme="primary" 
           .disabled=${this._editingPreset && !newLocationPresetSelected} 
           @click=${this._handleMainDialogClose}
-        > Okay
+        > Confirmar
         </vaadin-button>
       </vaadin-horizontal-layout>
     `;
 
     return html`
       <vaadin-dialog
-        header-title="Open Repository"
+        header-title="Abrir repositório"
         .opened=${true}
         .noCloseOnOutsideClick=${true}
         @opened-changed=${(event: CustomEvent) => {
@@ -238,7 +238,7 @@ export class ResticBrowserLocationDialog extends MobxLitElement {
     if (locationProperties) {
       appState.repoLocation.setFromOtherLocation(locationProperties.location);
     } else {
-      console.error("Failed to fetch location properties component");
+      console.error("Não foi possível obter os campos da conexão");
     }
     // ask for repo password?
     appState.setRepositoryPassword("");
@@ -290,7 +290,7 @@ export class ResticBrowserLocationDialog extends MobxLitElement {
     if (locationProperties) {
       this._newPresetLocation.setFromOtherLocation(locationProperties.location);
     } else {
-      console.error("Failed to fetch location properties component");
+      console.error("Não foi possível obter os campos da conexão");
     }
     // open preset save dialog
     this._showSavePresetDialog = true;
@@ -305,7 +305,7 @@ export class ResticBrowserLocationDialog extends MobxLitElement {
       this._editingPreset = false;
       return true;
     } else {
-      Notification.show("No preset name set", {
+      Notification.show("Informe um nome para o perfil", {
         position: "middle",
         theme: "info",
         duration: 2000,
@@ -351,7 +351,7 @@ export class ResticBrowserLocationDialog extends MobxLitElement {
     if (locationProperties) {
       appState.repoLocation.setFromOtherLocation(locationProperties.location);
     } else {
-      console.error("Failed to fetch location properties component");
+      console.error("Não foi possível obter os campos da conexão");
     }
     // stop editing
     this._editingPreset = false;

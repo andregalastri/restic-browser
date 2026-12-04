@@ -45,21 +45,23 @@ impl Selection {
         is_directory: bool,
     ) -> Result<Self, String> {
         if snapshot_id.len() != 64 || !snapshot_id.bytes().all(|c| c.is_ascii_hexdigit()) {
-            return Err("Invalid snapshot ID".into());
+            return Err("Código da versão do backup inválido".into());
         }
         if name.is_empty() || matches!(name, "." | "..") || name.contains(['/', '\\', '\0']) {
-            return Err("Select an individual file or folder".into());
+            return Err("Selecione um arquivo ou uma pasta individual".into());
         }
         if !path.starts_with('/') || path.contains('\0') {
-            return Err("Invalid snapshot path".into());
+            return Err("Caminho inválido na versão do backup".into());
         }
         let path = path.trim_end_matches('/');
         if path.split('/').any(|part| matches!(part, "." | "..")) {
-            return Err("Invalid snapshot path".into());
+            return Err("Caminho inválido na versão do backup".into());
         }
-        let (parent, leaf) = path.rsplit_once('/').ok_or("Invalid snapshot path")?;
+        let (parent, leaf) = path
+            .rsplit_once('/')
+            .ok_or("Caminho inválido na versão do backup")?;
         if leaf != name {
-            return Err("The selected name does not match its snapshot path".into());
+            return Err("O nome selecionado não corresponde ao caminho na versão do backup".into());
         }
         Ok(Self {
             snapshot_id: snapshot_id.to_ascii_lowercase(),
@@ -134,7 +136,7 @@ pub fn original_parent(
             || p.starts_with(b"//")
     });
     let invalid = || {
-        "The original location is not available on this computer. Use Recover to another folder instead.".to_string()
+        "A pasta original não está disponível neste computador. Use a opção Recuperar em outra pasta.".to_string()
     };
     match platform {
         Platform::Windows => {
@@ -213,12 +215,14 @@ pub fn recover(
     parent: &Path,
     run_restic: impl FnOnce(&[String]) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
-    fs::create_dir_all(parent).map_err(|err| format!("Cannot create recovery folder: {err}"))?;
-    let staging = Staging::new(parent).map_err(|err| format!("Cannot prepare recovery: {err}"))?;
+    fs::create_dir_all(parent)
+        .map_err(|err| format!("Não foi possível criar a pasta de recuperação: {err}"))?;
+    let staging = Staging::new(parent)
+        .map_err(|err| format!("Não foi possível preparar a recuperação: {err}"))?;
     run_restic(&selection.restore_args(&staging.0))?;
     let restored = staging.0.join(&selection.name);
     fs::symlink_metadata(&restored)
-        .map_err(|err| format!("Restic did not recover the selected item: {err}"))?;
+        .map_err(|err| format!("O Restic não recuperou o item selecionado: {err}"))?;
     for counter in 1..=u64::MAX {
         let target = parent.join(selection.copy_name(counter));
         match rename_without_replacing(&restored, &target) {
@@ -229,10 +233,10 @@ pub fn recover(
             {
                 continue
             }
-            Err(err) => return Err(format!("Cannot save the recovered copy: {err}")),
+            Err(err) => return Err(format!("Não foi possível salvar a cópia recuperada: {err}")),
         }
     }
-    Err("No available name for the recovered copy".into())
+    Err("Não há um nome disponível para a cópia recuperada".into())
 }
 
 /// Same-volume move that atomically refuses existing files, folders and links.
@@ -271,7 +275,7 @@ fn rename_without_replacing(source: &Path, target: &Path) -> io::Result<()> {
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     return Err(io::Error::new(
         io::ErrorKind::Unsupported,
-        "Non-replacing recovery is not supported on this platform",
+        "A recuperação sem sobrescrever arquivos não está disponível neste sistema",
     ));
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     if result == 0 {

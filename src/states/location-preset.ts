@@ -13,7 +13,7 @@ import { Location } from "./location";
 
 export class LocationPreset {
   @mobx.observable
-  name: string = "New Location";
+  name: string = "Nova conexão";
 
   @mobx.observable
   location: Location = new Location();
@@ -24,7 +24,7 @@ export class LocationPreset {
 
   // assign from JSON
   fromJSON(json: any) {
-    const name = (json["name"] as string) || "Untitled Preset";
+    const name = (json["name"] as string) || "Perfil sem nome";
     const location = new restic.Location(json["location"]);
     this.name = name;
     this.location.setFromResticLocation(location);
@@ -41,7 +41,7 @@ export class LocationPreset {
   // reset all location properties
   @mobx.action
   reset(): void {
-    this.name = "Untitled";
+    this.name = "Sem nome";
     this.location.reset();
   }
 }

@@ -17,13 +17,13 @@ pub use snapshot::*;
 /// Currently supported location types by this backend and restic.
 pub fn supported_location_types() -> Vec<LocationTypeInfo> {
     vec![
-        LocationTypeInfo::new(LocationType::Local, "", "Local Path", &[]),
+        LocationTypeInfo::new(LocationType::Local, "", "Pasta local", &[]),
         LocationTypeInfo::new(LocationType::SFtp, "sftp", "SFTP", &[]),
         LocationTypeInfo::new(
             LocationType::Rest,
             "rest",
-            "REST Server",
-            &["RESTIC_REST_USERNAME", "RESTIC_REST_PASSWORD"]
+            "Servidor REST",
+            &["RESTIC_REST_USERNAME", "RESTIC_REST_PASSWORD"],
         ),
         LocationTypeInfo::new(LocationType::RClone, "rclone", "RCLONE", &[]),
         LocationTypeInfo::new(

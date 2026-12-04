@@ -16,7 +16,7 @@ export class ResticBrowserErrorMessage extends LitElement {
   type: "info" | "error" = "error";
 
   @property()
-  message: string = "Unknown error";
+  message: string = "Erro desconhecido";
 
   static styles = css`
     #layout {

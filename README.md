@@ -10,6 +10,11 @@ Older versions of the restic browser were built using [Wails2](https://wails.io)
 
 ## Alterações deste fork
 
+A interface deste fork está em **português brasileiro**, incluindo campos de
+conexão, botões, dicas, mensagens e datas. Nomes de provedores, protocolos e
+variáveis de ambiente são preservados. Diagnósticos enviados pelo próprio Restic
+ou pelo sistema operacional podem permanecer no idioma de origem.
+
 Este fork recupera **cópias identificadas pelos primeiros oito caracteres do
 snapshot**, preservando a versão atual do arquivo:
 

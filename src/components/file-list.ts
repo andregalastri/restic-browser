@@ -101,7 +101,7 @@ export class ResticBrowserFileList extends MobxLitElement {
 
   private _openFile(file: restic.File): void {
     appState.openFile(file).catch((err) => {
-      Notification.show(`Failed to restore file: ${err.message || err}`, {
+      Notification.show(`Não foi possível abrir o arquivo do backup: ${err.message || err}`, {
         position: "middle",
         theme: "error",
         duration: 10000,
@@ -152,7 +152,7 @@ export class ResticBrowserFileList extends MobxLitElement {
 
   private _fetchFiles() {
     if (!appState.selectedSnapshotID) {
-      this._fetchError = "No snapshot selected";
+      this._fetchError = "Nenhuma versão do backup selecionada";
       this._selectedFiles = [];
       this._fileDataProvider.files = [];
       return;
@@ -259,7 +259,7 @@ export class ResticBrowserFileList extends MobxLitElement {
     const recoverElsewhereButton = html`
       <vaadin-button
           .tabindex=${null}
-          title="Recuperar em outra pasta… (D) — cria uma cópia com a hash do snapshot"
+          title="Recuperar em outra pasta… (D) — cria uma cópia com o código da versão do backup"
           aria-label="Recuperar em outra pasta"
           theme="small secondary icon"
           style="height: 1.5rem; margin: unset; padding: 0;"
@@ -270,7 +270,7 @@ export class ResticBrowserFileList extends MobxLitElement {
     const recoverOriginalButton = html`
       <vaadin-button
           .tabindex=${null}
-          title="Recuperar na pasta original (R) — cria uma cópia com a hash do snapshot"
+          title="Recuperar na pasta original (R) — cria uma cópia com o código da versão do backup"
           aria-label="Recuperar na pasta original"
           theme="small secondary icon"
           style="height: 1.5rem; margin: unset; padding: 0;"
@@ -282,7 +282,7 @@ export class ResticBrowserFileList extends MobxLitElement {
       const setRootpathButton = html`
         <vaadin-button
           .tabindex=${null}
-          title="Switch to directory"
+          title="Abrir pasta"
           theme="small primary icon"
           style="height: 1.5rem; margin: unset; padding: 0;"
           @click=${() => this._setRootPath(model.item.path)}>
@@ -311,7 +311,7 @@ export class ResticBrowserFileList extends MobxLitElement {
         html`
           <vaadin-button
               .tabindex=${null}
-              title="Open file content with the system's default app"
+              title="Abrir arquivo com o aplicativo padrão do sistema (O, Espaço ou Enter)"
               theme="small secondary icon"
               style="height: 1.5rem; margin: unset;padding: 0;"
               @click=${() => this._openFile(model.item)}>
@@ -357,7 +357,7 @@ export class ResticBrowserFileList extends MobxLitElement {
   ) {
     render(
       html`
-        ${model.item.size ? prettyBytes(model.item.size) : "-"}
+        ${model.item.size ? prettyBytes(model.item.size, { locale: "pt-BR" }) : "-"}
       `,
       root,
     );
@@ -383,7 +383,7 @@ export class ResticBrowserFileList extends MobxLitElement {
   ) {
     render(
       html`
-        ${model.item.atime ? new Date(model.item.atime).toLocaleString() : "-"}
+        ${model.item.atime ? new Date(model.item.atime).toLocaleString("pt-BR") : "-"}
       `,
       root,
     );
@@ -396,7 +396,7 @@ export class ResticBrowserFileList extends MobxLitElement {
   ) {
     render(
       html`
-        ${model.item.ctime ? new Date(model.item.ctime).toLocaleString() : "-"}
+        ${model.item.ctime ? new Date(model.item.ctime).toLocaleString("pt-BR") : "-"}
       `,
       root,
     );
@@ -409,7 +409,7 @@ export class ResticBrowserFileList extends MobxLitElement {
   ) {
     render(
       html`
-        ${model.item.mtime ? new Date(model.item.mtime).toLocaleString() : "-"}
+        ${model.item.mtime ? new Date(model.item.mtime).toLocaleString("pt-BR") : "-"}
       `,
       root,
     );
@@ -470,8 +470,8 @@ export class ResticBrowserFileList extends MobxLitElement {
   render() {
     const header = html`
       <vaadin-horizontal-layout id="header">
-        <strong id="title">Files</strong>
-        <vaadin-button id="rootPathButton" theme="icon small secondary"
+        <strong id="title">Arquivos</strong>
+        <vaadin-button id="rootPathButton" title="Ir para a pasta anterior" aria-label="Ir para a pasta anterior" theme="icon small secondary"
             @click=${() => this._setRootPath(this._parentRootPath(this._rootPath) || "/")}
             .disabled=${!this._parentRootPath(this._rootPath)}
             .hidden=${!appState.selectedSnapshotID}>
@@ -483,6 +483,7 @@ export class ResticBrowserFileList extends MobxLitElement {
         </vaadin-button>
         <vaadin-text-field
           id="rootPath"
+          aria-label="Caminho da pasta no backup"
           theme="small"
           placeholder="/"
           value=${this._rootPath}
@@ -501,7 +502,7 @@ export class ResticBrowserFileList extends MobxLitElement {
     if (this._fetchError && appState.isLoadingFiles === 0) {
       let errorMessage = this._fetchError;
       if (appState.selectedSnapshotID) {
-        errorMessage = `Failed to fetch files: ${errorMessage}`;
+        errorMessage = `Não foi possível carregar os arquivos: ${errorMessage}`;
       }
       return html`
         ${header}
@@ -525,17 +526,17 @@ export class ResticBrowserFileList extends MobxLitElement {
       >
         <vaadin-grid-column .flexGrow=${0} .autoWidth=${true} path="path" header=""
           .renderer=${this._pathRenderer}></vaadin-grid-column>
-          <vaadin-grid-sort-column .flexGrow=${1} path="name" direction="asc"
+          <vaadin-grid-sort-column .flexGrow=${1} path="name" header="Nome" direction="asc"
           .renderer=${this._nameRenderer}></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${0} .width=${"6rem"} path="size"
+        <vaadin-grid-sort-column .flexGrow=${0} .width=${"6rem"} path="size" header="Tamanho"
           .renderer=${this._sizeRenderer}></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${0} .width=${"6rem"} path="mode"
+        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="mode" header="Permissões"
           .renderer=${this._modeRenderer}></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="mtime"
+        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="mtime" header="Modificação"
           .renderer=${this._mTimeRenderer}></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="atime"
+        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="atime" header="Último acesso"
           .renderer=${this._aTimeRenderer}></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="ctime"
+        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="ctime" header="Alteração (ctime)"
           .renderer=${this._cTimeRenderer}></vaadin-grid-sort-column>
       </vaadin-grid>
     `;

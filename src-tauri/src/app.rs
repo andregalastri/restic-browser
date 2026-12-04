@@ -42,15 +42,15 @@ impl AppState {
 
     pub fn verify_restic_path(&self) -> Result<(), String> {
         if self.restic.restic_path().as_os_str().is_empty() {
-            return Err("No restic executable set".to_string());
+            return Err("Nenhum executável do Restic foi definido".to_string());
         } else if !self.restic.restic_path().exists() {
             return Err(format!(
-                "Restic executable '{}' does not exist or can not be accessed.",
+                "O executável do Restic '{}' não existe ou não pode ser acessado.",
                 self.restic.restic_path().to_string_lossy()
             ));
         } else if self.restic.restic_version().is_none() {
             return Err(format!(
-                "Failed to query restic version. Is '{}' a valid restic application?",
+                "Não foi possível consultar a versão do Restic. O arquivo '{}' é um executável válido do Restic?",
                 self.restic.restic_path().to_string_lossy()
             ));
         }
@@ -59,7 +59,7 @@ impl AppState {
 
     pub fn verify_location(&self) -> Result<(), String> {
         if self.location.path.is_empty() {
-            return Err("No repository set".to_string());
+            return Err("Nenhum repositório foi definido".to_string());
         }
         if self.location.allow_empty_password
             && self
@@ -69,8 +69,8 @@ impl AppState {
                 .is_some_and(|v| v < &Version::new(0, 17, 0))
         {
             return Err(format!(
-                "Empty passwords are only supported in restic >= 0.17.0.
-Your installed binary is restic {}",
+                "Senhas vazias exigem o Restic 0.17.0 ou mais recente.
+A versão instalada do Restic é {}",
                 self.restic
                     .restic_version()
                     .clone()
@@ -81,9 +81,9 @@ Your installed binary is restic {}",
     }
 
     pub fn verify_snapshot(&self, snapshot_id: &str) -> Result<(), String> {
-        self.snapshot_ids
-            .get(snapshot_id)
-            .ok_or(format!("Can't resolve snapshot with id {snapshot_id}"))?;
+        self.snapshot_ids.get(snapshot_id).ok_or(format!(
+            "Não foi possível localizar a versão do backup com o código {snapshot_id}"
+        ))?;
         Ok(())
     }
 }
@@ -108,7 +108,7 @@ impl SharedAppState {
         let state = self
             .state
             .try_read()
-            .map_err(|err| format!("Failed to query app state: {err}"))?;
+            .map_err(|err| format!("Não foi possível consultar o estado do aplicativo: {err}"))?;
         Ok(state.clone())
     }
 
@@ -116,7 +116,7 @@ impl SharedAppState {
     fn update_restic(&self, restic: restic::Program) -> Result<(), String> {
         self.state
             .try_write()
-            .map_err(|err| format!("Failed to update app state: {err}"))?
+            .map_err(|err| format!("Não foi possível atualizar o estado do aplicativo: {err}"))?
             .restic = restic;
         Ok(())
     }
@@ -125,7 +125,7 @@ impl SharedAppState {
     fn update_location(&self, location: restic::Location) -> Result<(), String> {
         self.state
             .try_write()
-            .map_err(|err| format!("Failed to update app state: {err}"))?
+            .map_err(|err| format!("Não foi possível atualizar o estado do aplicativo: {err}"))?
             .location = location;
         Ok(())
     }
@@ -135,7 +135,7 @@ impl SharedAppState {
         let mut state = self
             .state
             .try_write()
-            .map_err(|err| format!("Failed to update app state: {err}"))?;
+            .map_err(|err| format!("Não foi possível atualizar o estado do aplicativo: {err}"))?;
         state.snapshot_ids = snapshots.iter().map(|s| s.id.clone()).collect();
         state.snapshot_paths = snapshots
             .iter()
@@ -177,20 +177,20 @@ pub fn verify_restic_path(
             .app_handle()
             .dialog()
             .message(
-                "Failed to find restic program in your $PATH\n
-Please select your installed restic binary manually in the following dialog.",
+                "O executável do Restic não foi encontrado na variável PATH.\n
+Selecione o executável do Restic na próxima janela.",
             )
             .blocking_show();
         let restic_path = app_window
             .app_handle()
             .dialog()
             .file()
-            .set_title("Locate restic program")
+            .set_title("Localizar executável do Restic")
             .set_file_name(restic::RESTIC_EXECTUABLE_NAME)
             .blocking_pick_file()
             .and_then(|f| f.into_path().ok());
         log::info!(
-            "Got restic binary path '{}' from user",
+            "Executável do Restic selecionado pelo usuário: '{}'",
             restic_path.clone().unwrap_or_default().display()
         );
         if let Some(restic_path) = restic_path {
@@ -206,7 +206,7 @@ pub fn open_repository(
     location: restic::Location,
     app_state: tauri::State<SharedAppState>,
 ) -> Result<(), String> {
-    log::info!("Opening repository: '{}'...", location.path);
+    log::info!("Abrindo repositório: '{}'...", location.path);
     // unwrap app state
     let state = app_state.get()?;
     state.verify_restic_path()?;
@@ -223,7 +223,7 @@ pub fn get_snapshots(
     state.verify_restic_path()?;
     state.verify_location()?;
     // run command
-    log::info!("Fetching snapshots from repository...");
+    log::info!("Carregando versões do backup do repositório...");
     let command_output = state
         .restic
         .run(&state.location, &["snapshots", "--json"], "fetch_snapshots")
@@ -249,7 +249,7 @@ pub fn get_files(
     state.verify_snapshot(&snapshot_id)?;
     // run command
     log::info!(
-        "Fetching files from snapshot '{}' at path '{}'...",
+        "Carregando arquivos da versão '{}' no caminho '{}'...",
         snapshot_id,
         path
     );
@@ -292,10 +292,10 @@ pub fn dump_file_to_temp(
         state.temp_dir().join(file.name.clone())
     };
     let target_file = fs::File::create(target_file_name.clone())
-        .map_err(|err| format!("Failed to create target file: {err}"))?;
+        .map_err(|err| format!("Não foi possível criar o arquivo de destino: {err}"))?;
     // run dump command
     log::info!(
-        "Previewing file '{}' from snapshot '{}'...",
+        "Visualizando arquivo '{}' da versão '{}'...",
         file.name,
         snapshot_id
     );
@@ -329,7 +329,7 @@ pub fn restore_file(
         .as_ref()
         .is_some_and(|v| v < &Version::new(0, 16, 0))
     {
-        return Err("Recovery requires restic 0.16.0 or newer".into());
+        return Err("A recuperação exige o Restic 0.16.0 ou mais recente".into());
     }
     let selection =
         recovery::Selection::new(&snapshot_id, &file.path, &file.name, file.type_ == "dir")?;
@@ -337,7 +337,7 @@ pub fn restore_file(
         let paths = state
             .snapshot_paths
             .get(&snapshot_id)
-            .ok_or("The snapshot's original source paths are unavailable")?;
+            .ok_or("Os caminhos originais desta versão do backup não estão disponíveis")?;
         recovery::original_parent(&file.path, paths, recovery::Platform::current())?
     } else {
         let folder = app_window
@@ -352,7 +352,7 @@ pub fn restore_file(
         folder
     };
     log::info!(
-        "Recovering '{}' from snapshot '{}' to '{}'",
+        "Recuperando '{}' da versão '{}' em '{}'",
         file.path,
         snapshot_id,
         parent.display()

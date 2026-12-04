@@ -88,7 +88,7 @@ export class ResticBrowserLocationPresets extends MobxLitElement {
         >
           <vaadin-grid-column
             path="name"
-            header="Presets"
+            header="Perfis salvos"
             .flexGrow=${1}
             ${columnBodyRenderer(
               (item: LocationPreset, model, _column) => html`
@@ -111,7 +111,7 @@ export class ResticBrowserLocationPresets extends MobxLitElement {
                   ? html`
                   <vaadin-button
                     .tabindex=${null}
-                    title="Delete preset"
+                    title="Excluir perfil"
                     theme="small secondary icon"
                     style="height: 1.5rem; margin: unset; padding: 0;"
                     @click=${() => {
@@ -151,7 +151,7 @@ export class ResticBrowserLocationPresets extends MobxLitElement {
 
   private _handleDragStart(e: GridDragStartEvent<LocationPreset>) {
     const draggedItem = e.detail.draggedItems[0];
-    // Don't allow moving the "New Location" item
+    // Don't allow moving the "Nova conexão" item
     if (appState.locationPresets.indexOf(draggedItem) === 0) {
       e.preventDefault();
       return;

@@ -55,7 +55,7 @@ export class ResticBrowserAppHeader extends MobxLitElement {
       repositoryName = `${appState.repoLocation.prefix}: ${repositoryName}`;
     }
     if (!repositoryName) {
-      repositoryName = "No repository selected";
+      repositoryName = "Nenhum repositório selecionado";
     }
     return html`
       <vaadin-horizontal-layout id="header">
@@ -67,14 +67,14 @@ export class ResticBrowserAppHeader extends MobxLitElement {
               this.openRepositoryClick();
             }
           }}>
-          Open Repository
+          Abrir repositório
         </vaadin-button>
         <div id="repoPath" class="${!appState.repoLocation.path ? "disabled" : ""}">
           ${repositoryName}
         </div>
           <vaadin-button theme="primary icon"
             .hidden=${appState.repoLocation.path === ""}
-            title="Reload repository snapshots" 
+            title="Atualizar versões do backup"
             @click=${() => {
               if (this.refreshRepositoryClick) {
                 this.refreshRepositoryClick();

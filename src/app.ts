@@ -106,8 +106,8 @@ export class ResticBrowserApp extends MobxLitElement {
       // repository error
       if (appState.repoError || !appState.repoLocation.path) {
         const errorMessage = appState.repoError
-          ? `Failed to open repository: ${appState.repoError}`
-          : "No repository selected";
+          ? `Não foi possível abrir o repositório: ${appState.repoError}`
+          : "Nenhum repositório selecionado";
         return html`
           <vaadin-vertical-layout id="layout">
             ${appHeader}

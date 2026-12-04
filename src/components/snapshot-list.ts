@@ -114,7 +114,7 @@ export class ResticBrowserSnapshotList extends MobxLitElement {
     _column: GridColumn<restic.Snapshot>,
     model: GridItemModel<restic.Snapshot>,
   ) {
-    render(html`${new Date(model.item.time).toLocaleString()}`, root);
+    render(html`${new Date(model.item.time).toLocaleString("pt-BR")}`, root);
   }
 
   static styles = css`
@@ -157,7 +157,7 @@ export class ResticBrowserSnapshotList extends MobxLitElement {
   render() {
     const header = html`
       <vaadin-horizontal-layout id="header" style="">
-        <strong id="title">Snapshots</strong>
+        <strong id="title">Versões do backup</strong>
       </vaadin-horizontal-layout>
     `;
 
@@ -180,12 +180,12 @@ export class ResticBrowserSnapshotList extends MobxLitElement {
         @active-item-changed=${this._activeItemChanged}
         @cell-focus=${this._cellFocusChanged}
       >
-        <vaadin-grid-column .flexGrow=${0} .autoWidth=${true} path="short_id"></vaadin-grid-column>
-        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="time" 
+        <vaadin-grid-column .flexGrow=${0} .autoWidth=${true} path="short_id" header="Código"></vaadin-grid-column>
+        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="time" header="Data e hora"
            .renderer=${this._timeRenderer} direction="desc"></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${1} path="paths"></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true}  path="tags"></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="hostname"></vaadin-grid-sort-column>
+        <vaadin-grid-sort-column .flexGrow=${1} path="paths" header="Pastas incluídas"></vaadin-grid-sort-column>
+        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true}  path="tags" header="Etiquetas"></vaadin-grid-sort-column>
+        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="hostname" header="Computador"></vaadin-grid-sort-column>
         <!-- <vaadin-grid-sort-column path="username"></vaadin-grid-sort-column> -->
       </vaadin-grid>
     `;

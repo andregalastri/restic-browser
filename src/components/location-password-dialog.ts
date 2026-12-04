@@ -42,8 +42,9 @@ export class ResticBrowserLocationPasswordDialog extends LitElement {
   render() {
     const dialogLayout = html`
       <vaadin-vertical-layout id="dialogContent">
-        <vaadin-password-field 
-          label=${this.label || "Password"}
+        <vaadin-password-field
+          .i18n=${{ reveal: "Mostrar senha" }}
+          label=${this.label || "Senha"}
           style="width: 100%;"
           required
           autofocus
@@ -60,18 +61,18 @@ export class ResticBrowserLocationPasswordDialog extends LitElement {
       <vaadin-horizontal-layout id="footerContent">
         <div style="flex-grow: 1"></div>
         <vaadin-button @click=${this._handleCancel}>
-          Cancel 
+          Cancelar
         </vaadin-button>
         <div style="width: 4px"></div>
         <vaadin-button theme="primary" @click=${this._handleClose}>
-          Okay
+          Confirmar
         </vaadin-button>
       </vaadin-horizontal-layout>
     `;
 
     return html`
       <vaadin-dialog
-        header-title="Repository Password"
+        header-title="Senha do repositório"
         .opened=${true}
         .noCloseOnOutsideClick=${true}
         @opened-changed=${(event: CustomEvent) => {

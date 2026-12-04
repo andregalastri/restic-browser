@@ -24,17 +24,17 @@ export class ResticBrowserAppFooter extends MobxLitElement {
       let newMessage = "";
       if (appState.pendingFileDumps.length) {
         const last = appState.pendingFileDumps[appState.pendingFileDumps.length - 1];
-        newMessage = `Restoring '${last.file.name}'`;
+        newMessage = `${last.mode === "open" ? "Abrindo" : "Recuperando"} '${last.file.name}'`;
         if (appState.pendingFileDumps.length > 2) {
-          newMessage += ` and ${appState.pendingFileDumps.length - 1} other entries`;
+          newMessage += ` e mais ${appState.pendingFileDumps.length - 1} itens`;
         } else if (appState.pendingFileDumps.length > 1) {
-          newMessage += ` and one other entry`;
+          newMessage += ` e mais um item`;
         }
-        newMessage += ". Please wait...";
+        newMessage += ". Aguarde...";
       } else if (appState.isLoadingSnapshots > 0) {
-        newMessage = "Fetching snapshots...";
+        newMessage = "Carregando versões do backup...";
       } else if (appState.isLoadingFiles > 0) {
-        newMessage = "Fetching files...";
+        newMessage = "Carregando arquivos...";
       }
       if (newMessage !== "") {
         if (messageTimeoutId !== undefined) {
