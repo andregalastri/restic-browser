@@ -33,6 +33,13 @@ O local original precisa ser válido no computador onde este aplicativo está
 rodando. Um caminho Windows não é convertido em uma pasta `/C` no Linux.
 Para raízes de unidades ou backups de outro sistema, escolha outra pasta.
 
+O aplicativo lembra o último caminho válido do Restic e o último perfil salvo
+aberto com sucesso. Ao iniciar novamente, reconecta nesse perfil. Perfis sem
+senha salva continuam pedindo a senha; ela não é gravada por essa função.
+Uma conexão avulsa não é reaberta automaticamente. Excluir o último perfil
+remove também sua seleção de inicialização. Argumentos e variáveis de ambiente
+explícitos continuam tendo prioridade.
+
 Veja [como compilar e testar no Windows](./BUILDING_WINDOWS.md).
 Os downloads originais abaixo não incluem as alterações deste fork.
 

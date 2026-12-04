@@ -51,6 +51,7 @@ export class ResticBrowserLocationDialog extends MobxLitElement {
   private _newPresetLocation: Location = new Location();
   // location state when we got opened
   private _initialLocation: Location = new Location();
+  private _initialPreset: LocationPreset = appState.selectedLocationPreset;
 
   // when true, cancel or okay hooks have been called, else dialog shut down otherwise
   private _handledClose: boolean = false;
@@ -260,7 +261,11 @@ export class ResticBrowserLocationDialog extends MobxLitElement {
     // restore location to initial state
     mobx.runInAction(() => {
       appState.setRepositoryPassword("");
-      appState.setSelectedLocationPreset(appState.locationPresets[0]);
+      appState.setSelectedLocationPreset(
+        appState.locationPresets.includes(this._initialPreset)
+          ? this._initialPreset
+          : appState.locationPresets[0],
+      );
       appState.setRepositoryLocation(this._initialLocation);
     });
     // reset state and clone

@@ -28,6 +28,8 @@ class AppState {
   // additional repo password, set for locations which have no password saved
   @mobx.observable
   repoPassword: string = "";
+  @mobx.observable
+  needsRepositoryPassword: boolean = false;
   // human readable error string, if any, set after opening the location
   @mobx.observable
   repoError: string = "";
@@ -65,19 +67,11 @@ class AppState {
       // fetch supported location types from backend (this is fatal)
       this.supportedLocationTypes = await resticApp.supportedRepoLocationTypes();
 
-      // fetch default location from env or arguments, and open this location
-      try {
-        this.repoLocation.setFromResticLocation(await resticApp.defaultRepoLocation());
-        if (this.repoLocation.path) {
-          this.openRepository();
-        }
-      } catch (err: any) {
-        console.error("Não foi possível obter a conexão padrão: '%s'", err.message || String(err));
-      }
-
       // auto-load location presets from config dir
+      let presetsLoaded = false;
       try {
         await this._autoLoadPresets();
+        presetsLoaded = true;
       } catch (err: any) {
         console.warn(
           "Não foi possível carregar o arquivo de perfis salvos: '%s'",
@@ -85,7 +79,24 @@ class AppState {
         );
       }
       // auto-save location presets to config dir on changes
-      this._autoSavePresets();
+      this._autoSavePresets(presetsLoaded);
+
+      // An explicit repository supplied through arguments/environment takes priority.
+      try {
+        const defaultLocation = await resticApp.defaultRepoLocation();
+        if (defaultLocation.path) {
+          this.repoLocation.setFromResticLocation(defaultLocation);
+          this.openRepository();
+          return;
+        }
+      } catch (err: any) {
+        console.error("Não foi possível obter a conexão padrão: '%s'", err.message || String(err));
+      }
+      try {
+        await this._restoreLastOpenedPreset();
+      } catch (err: any) {
+        console.warn("Não foi possível reabrir o último perfil: '%s'", err.message || String(err));
+      }
     })().catch((err) => {
       console.error("Não foi possível inicializar o aplicativo: '%s'", err.message || String(err));
     });
@@ -115,10 +126,14 @@ class AppState {
   @mobx.action
   removeLocationPreset(index: number) {
     if (index !== 0) {
+      const deletingLastOpened = this.locationPresets[index]?.id === this._lastOpenedPresetId;
       const deletingSelected = this.selectedLocationPreset === this.locationPresets[index];
       this.locationPresets.splice(index, 1);
       if (deletingSelected) {
         this.selectedLocationPreset = this.locationPresets[0];
+      }
+      if (deletingLastOpened) {
+        this._rememberOpenedPreset();
       }
     } else {
       console.error("Tentativa de excluir o perfil de nova conexão");
@@ -137,9 +152,15 @@ class AppState {
     this.repoPassword = password;
   }
 
+  @mobx.action
+  setNeedsRepositoryPassword(value: boolean): void {
+    this.needsRepositoryPassword = value;
+  }
+
   // open the current repository and populate snapshots
   @mobx.action
   openRepository(): void {
+    const openingPreset = this.selectedLocationPreset;
     const location = new restic.Location(this.repoLocation);
     if (!location.allowEmptyPassword && !location.password && this.repoPassword) {
       location.password = this.repoPassword;
@@ -153,6 +174,7 @@ class AppState {
       .then(() => resticApp.getSnapshots())
       .then(
         mobx.action((result) => {
+          this._rememberOpenedPreset(openingPreset);
           this.repoError = "";
           this.snapShots = result;
           if (!result.find((s) => s.short_id === this.selectedSnapshotID)) {
@@ -274,6 +296,47 @@ class AppState {
 
   // --- private helper functions
 
+  private _lastOpenedPresetId: string | null = null;
+  private _presetsSaveQueue: Promise<void> = Promise.resolve();
+  private _startupSaveQueue: Promise<void> = Promise.resolve();
+
+  private async _restoreLastOpenedPreset(): Promise<void> {
+    if (!(await exists("last-profile.json", { baseDir: BaseDirectory.AppConfig }))) {
+      return;
+    }
+    const contents = await readFile("last-profile.json", { baseDir: BaseDirectory.AppConfig });
+    const saved = JSON.parse(decodeTextData(contents));
+    const preset = this.locationPresets.slice(1).find((item) => item.id === saved?.lastPresetId);
+    if (!preset?.location.path) {
+      return;
+    }
+    this._lastOpenedPresetId = preset.id;
+    this.setSelectedLocationPreset(preset);
+    if (!preset.location.allowEmptyPassword && !preset.location.password) {
+      this.setNeedsRepositoryPassword(true);
+    } else {
+      this.openRepository();
+    }
+  }
+
+  private _rememberOpenedPreset(preset?: LocationPreset): void {
+    // Selection alone is not enough: remember only a successfully opened, saved profile.
+    const savedPreset = preset && this.locationPresets.indexOf(preset) > 0 ? preset : undefined;
+    this._lastOpenedPresetId = savedPreset?.id ?? null;
+    const contents = encodeTextData(JSON.stringify({ lastPresetId: this._lastOpenedPresetId }));
+    const presetsSaved = savedPreset
+      ? this._savePresets(JSON.stringify(this.locationPresets.slice(1)))
+      : this._presetsSaveQueue;
+    this._startupSaveQueue = this._startupSaveQueue
+      .then(async () => {
+        await presetsSaved;
+        await writeFile("last-profile.json", contents, { baseDir: BaseDirectory.AppConfig });
+      })
+      .catch((err) => {
+        console.error("Não foi possível salvar o último perfil aberto: '%s'", err.message || String(err));
+      });
+  }
+
   // maximum size of the files cache
   static readonly MAX_CACHED_FILE_ENTRIES = 50;
 
@@ -344,23 +407,26 @@ class AppState {
   }
 
   // save presets to config file
-  private _autoSavePresets() {
+  private _savePresets(contents: string): Promise<void> {
+    const fileContent = encodeTextData(contents);
+    this._presetsSaveQueue = this._presetsSaveQueue
+      .then(() => writeFile("presets.json", fileContent, { baseDir: BaseDirectory.AppConfig }))
+      .catch((err) => {
+        console.error("Não foi possível salvar os perfis de conexão: '%s'", err.message || String(err));
+      });
+    return this._presetsSaveQueue;
+  }
+
+  private _autoSavePresets(saveImmediately: boolean) {
     // auto-save location presets to config dir
     mobx.reaction(
       // skip first entry: it is used as new location template
       () => JSON.stringify(this.locationPresets.slice(1)),
       (contents) => {
-        const fileContent = encodeTextData(contents);
-        writeFile("presets.json", fileContent, {
-          baseDir: BaseDirectory.AppConfig,
-        }).catch((err) => {
-          console.error(
-            "Não foi possível salvar os perfis de conexão: '%s'",
-            err.message || String(err),
-          );
-        });
+        this._savePresets(contents);
       },
-      { delay: 500 },
+      // Persist generated IDs for older profiles before they can be remembered.
+      { delay: 500, fireImmediately: saveImmediately },
     );
   }
 }

@@ -26,6 +26,7 @@ use tauri_plugin_window_state::StateFlags;
 // -------------------------------------------------------------------------------------------------
 
 mod app;
+mod preferences;
 mod recovery;
 mod restic;
 
@@ -143,7 +144,12 @@ fn initialize_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         env::var("HOME").unwrap_or("~".into())
     );
 
-    // get restic from args or find restic in path
+    let config_dir = app.path().app_config_dir()?;
+    if let Err(err) = fs::create_dir_all(&config_dir) {
+        log::warn!("Não foi possível criar a pasta de configurações: {err}");
+    }
+
+    // Explicit arguments take priority, followed by the saved path and PATH discovery.
     let mut restic_path = None;
     let mut rclone_path = None;
 
@@ -163,6 +169,12 @@ fn initialize_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
                 "rclone informado como argumento: {}",
                 path.to_string_lossy()
             );
+        }
+    }
+    if restic_path.is_none() {
+        match preferences::load_restic_path(&config_dir) {
+            Ok(path) => restic_path = path,
+            Err(err) => log::warn!("{err}"),
         }
     }
     if restic_path.is_none() {

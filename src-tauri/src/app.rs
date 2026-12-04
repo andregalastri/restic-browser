@@ -10,7 +10,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use semver::Version;
 
-use crate::{recovery, restic};
+use crate::{preferences, recovery, restic};
 
 // -------------------------------------------------------------------------------------------------
 
@@ -171,13 +171,13 @@ pub fn verify_restic_path(
 ) -> Result<(), String> {
     // verify that restic binary is set
     let state = app_state.get()?;
-    if !state.restic.restic_path().exists() {
+    if state.verify_restic_path().is_err() {
         // aks user to resolve restic path
         app_window
             .app_handle()
             .dialog()
             .message(
-                "O executável do Restic não foi encontrado na variável PATH.\n
+                "Não foi possível localizar um executável válido do Restic.\n
 Selecione o executável do Restic na próxima janela.",
             )
             .blocking_show();
@@ -197,6 +197,17 @@ Selecione o executável do Restic na próxima janela.",
             let rclone_path = state.restic.rclone_path().clone();
             app_state.update_restic(restic::Program::new(restic_path, rclone_path))?;
         }
+    }
+    let state = app_state.get()?;
+    state.verify_restic_path()?;
+    match app_window.app_handle().path().app_config_dir() {
+        Ok(config_dir) => {
+            if let Err(err) = preferences::save_restic_path(&config_dir, state.restic.restic_path())
+            {
+                log::warn!("{err}");
+            }
+        }
+        Err(err) => log::warn!("Não foi possível obter a pasta de configurações: {err}"),
     }
     Ok(())
 }

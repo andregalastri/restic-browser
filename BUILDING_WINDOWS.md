@@ -42,6 +42,7 @@ Ajuste apenas a pasta de destino se quiser usar outro local.
 ```powershell
 npm ci
 npm run test:recovery
+npm run test:preferences
 npm run tauri build -- --no-bundle
 ```
 
@@ -82,6 +83,7 @@ cd "D:\Programação\Restic-Browser-Git"
 git pull --ff-only
 npm ci
 npm run test:recovery
+npm run test:preferences
 npm run tauri build -- --no-bundle
 ```
 

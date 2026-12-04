@@ -12,6 +12,8 @@ import { Location } from "./location";
  */
 
 export class LocationPreset {
+  id: string = crypto.randomUUID();
+
   @mobx.observable
   name: string = "Nova conexão";
 
@@ -24,6 +26,9 @@ export class LocationPreset {
 
   // assign from JSON
   fromJSON(json: any) {
+    if (typeof json["id"] === "string" && json["id"]) {
+      this.id = json["id"];
+    }
     const name = (json["name"] as string) || "Perfil sem nome";
     const location = new restic.Location(json["location"]);
     this.name = name;
@@ -33,6 +38,7 @@ export class LocationPreset {
   // convert to JSON
   toJSON(): any {
     return {
+      id: this.id,
       name: this.name,
       location: new restic.Location(this.location),
     };

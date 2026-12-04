@@ -9,6 +9,7 @@ import "./components/app-header";
 import "./components/file-list";
 import "./components/snapshot-list";
 import "./components/location-dialog";
+import "./components/location-password-dialog";
 import "./components/error-message";
 
 import "@vaadin/vertical-layout";
@@ -55,6 +56,21 @@ export class ResticBrowserApp extends MobxLitElement {
   `;
 
   render() {
+    if (appState.needsRepositoryPassword) {
+      return html`
+        <restic-browser-location-password-dialog
+          .onClose=${(password: string) => {
+            appState.setRepositoryPassword(password);
+            appState.setNeedsRepositoryPassword(false);
+            appState.openRepository();
+          }}
+          .onCancel=${() => {
+            appState.setNeedsRepositoryPassword(false);
+            this._showLocationDialog = true;
+          }}>
+        </restic-browser-location-password-dialog>
+      `;
+    }
     if (this._showLocationDialog) {
       // repository location dialog
       return html`
