@@ -135,9 +135,8 @@ pub fn original_parent(
             || p.starts_with(b"\\\\")
             || p.starts_with(b"//")
     });
-    let invalid = || {
-        "A pasta original não está disponível neste computador. Use a opção Recuperar em outra pasta.".to_string()
-    };
+    let invalid =
+        || "A pasta original não está disponível neste computador. Use a opção Baixar.".to_string();
     match platform {
         Platform::Windows => {
             if !windows_source {
@@ -215,6 +214,38 @@ pub fn recover(
     parent: &Path,
     run_restic: impl FnOnce(&[String]) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
+    recover_with_confirmation(selection, parent, |_| true, run_restic)?
+        .ok_or_else(|| "Recuperação cancelada".into())
+}
+
+fn available_target(selection: &Selection, parent: &Path) -> Result<PathBuf, String> {
+    for counter in 1..=u64::MAX {
+        let target = parent.join(selection.copy_name(counter));
+        match fs::symlink_metadata(&target) {
+            Ok(_) => continue,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(target),
+            Err(err) => {
+                return Err(format!(
+                    "Não foi possível verificar o destino da cópia: {err}"
+                ))
+            }
+        }
+    }
+    Err("Não há um nome disponível para a cópia recuperada".into())
+}
+
+/// Confirm the exact destination before creating directories or running Restic.
+/// If a concurrent recovery takes that name, confirm the new name as well.
+pub fn recover_with_confirmation(
+    selection: &Selection,
+    parent: &Path,
+    mut confirm: impl FnMut(&Path) -> bool,
+    run_restic: impl FnOnce(&[String]) -> Result<(), String>,
+) -> Result<Option<PathBuf>, String> {
+    let mut target = available_target(selection, parent)?;
+    if !confirm(&target) {
+        return Ok(None);
+    }
     fs::create_dir_all(parent)
         .map_err(|err| format!("Não foi possível criar a pasta de recuperação: {err}"))?;
     let staging = Staging::new(parent)
@@ -223,20 +254,21 @@ pub fn recover(
     let restored = staging.0.join(&selection.name);
     fs::symlink_metadata(&restored)
         .map_err(|err| format!("O Restic não recuperou o item selecionado: {err}"))?;
-    for counter in 1..=u64::MAX {
-        let target = parent.join(selection.copy_name(counter));
+    loop {
         match rename_without_replacing(&restored, &target) {
-            Ok(()) => return Ok(target),
+            Ok(()) => return Ok(Some(target)),
             Err(err)
                 if err.kind() == io::ErrorKind::AlreadyExists
                     || fs::symlink_metadata(&target).is_ok() =>
             {
-                continue
+                target = available_target(selection, parent)?;
+                if !confirm(&target) {
+                    return Ok(None);
+                }
             }
             Err(err) => return Err(format!("Não foi possível salvar a cópia recuperada: {err}")),
         }
     }
-    Err("Não há um nome disponível para a cópia recuperada".into())
 }
 
 /// Same-volume move that atomically refuses existing files, folders and links.
@@ -389,6 +421,93 @@ mod tests {
             "older recovery"
         );
         assert_eq!(fs::read_dir(&temp.0).unwrap().count(), 3);
+    }
+
+    #[test]
+    fn cancelling_confirmation_does_not_create_directories_or_run_restic() {
+        let temp = temporary();
+        let parent = temp.0.join("missing");
+        let target = recover_with_confirmation(
+            &file("texto.txt"),
+            &parent,
+            |target| {
+                assert_eq!(target, parent.join("texto-a3d1cc12.txt"));
+                false
+            },
+            |_| panic!("Restic must not run after cancellation"),
+        )
+        .unwrap();
+        assert!(target.is_none());
+        assert!(!parent.exists());
+    }
+
+    #[test]
+    fn confirmation_uses_the_available_name_for_files_and_folders() {
+        let temp = temporary();
+        for is_directory in [false, true] {
+            let selection =
+                Selection::new(ID, "/C/Docs/item.txt", "item.txt", is_directory).unwrap();
+            fs::write(temp.0.join(selection.copy_name(1)), "existing copy").unwrap();
+            let target = recover_with_confirmation(
+                &selection,
+                &temp.0,
+                |target| {
+                    assert_eq!(target, temp.0.join(selection.copy_name(2)));
+                    true
+                },
+                |args| {
+                    let restored = Path::new(&args[3]).join("item.txt");
+                    if is_directory {
+                        fs::create_dir(&restored).unwrap();
+                        fs::write(restored.join("inside.txt"), "backup").unwrap();
+                    } else {
+                        fs::write(restored, "backup").unwrap();
+                    }
+                    Ok(())
+                },
+            )
+            .unwrap()
+            .unwrap();
+            assert_eq!(target, temp.0.join(selection.copy_name(2)));
+            assert_eq!(
+                fs::read_to_string(temp.0.join(selection.copy_name(1))).unwrap(),
+                "existing copy"
+            );
+        }
+    }
+
+    #[test]
+    fn concurrent_name_conflict_requires_confirmation_of_the_new_destination() {
+        let temp = temporary();
+        let mut confirmations = 0;
+        let result = recover_with_confirmation(
+            &file("texto.txt"),
+            &temp.0,
+            |target| {
+                confirmations += 1;
+                if confirmations == 1 {
+                    assert_eq!(target, temp.0.join("texto-a3d1cc12.txt"));
+                    true
+                } else {
+                    assert_eq!(target, temp.0.join("texto-a3d1cc12-2.txt"));
+                    false
+                }
+            },
+            |args| {
+                fs::write(Path::new(&args[3]).join("texto.txt"), "backup").unwrap();
+                // Another operation takes the confirmed name while Restic is running.
+                fs::write(temp.0.join("texto-a3d1cc12.txt"), "other recovery").unwrap();
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert!(result.is_none());
+        assert_eq!(confirmations, 2);
+        assert_eq!(
+            fs::read_to_string(temp.0.join("texto-a3d1cc12.txt")).unwrap(),
+            "other recovery"
+        );
+        assert_eq!(fs::read_dir(&temp.0).unwrap().count(), 1);
     }
 
     #[test]

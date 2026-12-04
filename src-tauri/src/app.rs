@@ -6,7 +6,7 @@ use std::{
 };
 
 use tauri::Manager;
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use semver::Version;
 
@@ -357,9 +357,38 @@ pub fn restore_file(
         snapshot_id,
         parent.display()
     );
-    let target = recovery::recover(&selection, &parent, |args| {
+    let run_restic = |args: &[String]| {
         let args: Vec<_> = args.iter().map(String::as_str).collect();
         state.restic.run(&state.location, &args, None).map(|_| ())
-    })?;
-    Ok(target.to_string_lossy().into_owned())
+    };
+    let target = if original_location {
+        recovery::recover_with_confirmation(
+            &selection,
+            &parent,
+            |target| {
+                let message = if selection.is_directory {
+                    "A pasta será restaurada em:"
+                } else {
+                    "O arquivo será restaurado em:"
+                };
+                app_window
+                    .dialog()
+                    .message(format!("{message}\n\n{}", target.display()))
+                    .title("Restaurar no local")
+                    .kind(MessageDialogKind::Info)
+                    .buttons(MessageDialogButtons::OkCancelCustom(
+                        "OK".into(),
+                        "Cancelar".into(),
+                    ))
+                    .parent(&app_window)
+                    .blocking_show()
+            },
+            run_restic,
+        )?
+    } else {
+        Some(recovery::recover(&selection, &parent, run_restic)?)
+    };
+    Ok(target
+        .map(|path| path.to_string_lossy().into_owned())
+        .unwrap_or_default())
 }

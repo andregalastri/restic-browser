@@ -183,10 +183,8 @@ export class ResticBrowserSnapshotList extends MobxLitElement {
         <vaadin-grid-column .flexGrow=${0} .autoWidth=${true} path="short_id" header="Código"></vaadin-grid-column>
         <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="time" header="Data e hora"
            .renderer=${this._timeRenderer} direction="desc"></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${1} path="paths" header="Pastas incluídas"></vaadin-grid-sort-column>
+        <vaadin-grid-sort-column .flexGrow=${1} path="hostname" header="Computador"></vaadin-grid-sort-column>
         <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true}  path="tags" header="Etiquetas"></vaadin-grid-sort-column>
-        <vaadin-grid-sort-column .flexGrow=${0} .autoWidth=${true} path="hostname" header="Computador"></vaadin-grid-sort-column>
-        <!-- <vaadin-grid-sort-column path="username"></vaadin-grid-sort-column> -->
       </vaadin-grid>
     `;
   }

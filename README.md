@@ -21,8 +21,8 @@ snapshot**, preservando a versão atual do arquivo:
 | Botão | Ação |
 |---|---|
 | Olho | Visualizar o arquivo, como no projeto original |
-| Relógio com seta circular / `R` | Recuperar uma cópia na pasta original |
-| Seta para baixo / `D` | Escolher outra pasta para a cópia |
+| Relógio com seta circular | Restaurar no local: criar uma cópia na pasta original |
+| Seta para baixo | Baixar: escolher outra pasta para a cópia |
 
 `texto.txt` vira `texto-a3d1cc12.txt`. Se esse nome existir, a nova cópia será
 `texto-a3d1cc12-2.txt`, e assim por diante. Uma pasta recebe o sufixo apenas no
@@ -55,22 +55,19 @@ This is not a fullblown restic backup GUI - it only allows you to *browse* exist
 ![Screenshot](./screenshot.png "Restic Browser")
 
 
-## Keyboard Navigation
+## Navegação
 
-The UI is navigatable via keyboard shortcuts. To change the focus area, hit `Tab` + `Shift-Tab` keys.
+Os atalhos de teclado do aplicativo foram removidos. As ações de abrir arquivos,
+baixar e restaurar são acionadas pelos botões. Um duplo clique no nome abre a
+pasta ou visualiza o arquivo. Tab e as teclas de navegação continuam disponíveis
+para acessar os controles, sem atalhos de recuperação.
 
-### Global Shortcuts: 
+A tabela de versões mostra **Código, Data e hora, Computador e Etiquetas**.
+A tabela de arquivos mostra **Nome, Tamanho e Ações**, com os botões à direita.
 
-- `Control/CMD + O`: Open new repository
-
-### Snapshot-List
-- `Arrow keys`, `Page Up/Down`, `Home/End`: Change selected snapshot
-
-### File-List
-- `Arrow keys`, `Page Up/Down`, `Home/End`: Change selected file
-- `o` or `Enter` or `Space`: Open selected file or folder
-- `d`: Recover a snapshot-labelled copy in another folder
-- `r`: Recover a snapshot-labelled copy in the original folder
+Ao restaurar no local, uma mensagem informa “O arquivo será restaurado em:” ou
+“A pasta será restaurada em:” e o caminho completo da nova cópia. **OK** inicia
+a recuperação; **Cancelar** encerra sem restaurar conteúdo.
 
 
 ## Arguments
