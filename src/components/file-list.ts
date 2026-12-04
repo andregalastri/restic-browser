@@ -119,7 +119,7 @@ export class ResticBrowserFileList extends MobxLitElement {
           </p>`,
             {
               position: "bottom-center",
-              duration: 15000,
+              duration: 3000,
               theme: "info",
             },
           );
