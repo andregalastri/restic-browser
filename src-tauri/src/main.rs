@@ -26,6 +26,8 @@ use tauri_plugin_window_state::StateFlags;
 // -------------------------------------------------------------------------------------------------
 
 mod app;
+mod preferences;
+mod recovery;
 mod restic;
 
 // -------------------------------------------------------------------------------------------------
@@ -88,11 +90,13 @@ fn initialize_logger(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>>
         ))
     };
     match log_file_result {
-        Err(err) => eprintln!("Failed to create log file: {err}"),
+        Err(err) => eprintln!("Não foi possível criar o arquivo de log: {err}"),
         Ok(logger) => loggers.push(logger),
     }
     // create combined logger
-    CombinedLogger::init(loggers).unwrap_or_else(|err| eprintln!("Failed to create logger: {err}"));
+    CombinedLogger::init(loggers).unwrap_or_else(|err| {
+        eprintln!("Não foi possível inicializar o registro de eventos: {err}")
+    });
     Ok(())
 }
 
@@ -105,8 +109,12 @@ fn initialize_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
     // handle help/v arguments (early exit)
     let arg_matches = app.cli().matches()?;
     if let Some(arg) = arg_matches.args.get("help") {
-        let message = arg.value.as_str().expect("Invalid help string").to_string();
-        log::info!("Dumping arg help and exiting...");
+        let message = arg
+            .value
+            .as_str()
+            .expect("Texto de ajuda inválido")
+            .to_string();
+        log::info!("Exibindo ajuda e encerrando...");
         show_message_and_exit(app, message, 0);
     } else if arg_matches.args.contains_key("version") {
         let message = format!(
@@ -118,15 +126,15 @@ fn initialize_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
             app.config()
                 .version
                 .clone()
-                .unwrap_or("[Unknown version]".to_string())
+                .unwrap_or("[Versão desconhecida]".to_string())
         );
-        log::info!("Dumping version and exiting...");
+        log::info!("Exibindo versão e encerrando...");
         show_message_and_exit(app, message, 0);
     }
 
     // set PATH environment from shells in GUI apps on Linux and macOS
     if let Err(err) = fix_path_env::fix() {
-        log::warn!("Failed to update PATH env: {}", err);
+        log::warn!("Não foi possível atualizar a variável PATH: {}", err);
     }
 
     // get common bin directories on macOS
@@ -136,27 +144,44 @@ fn initialize_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         env::var("HOME").unwrap_or("~".into())
     );
 
-    // get restic from args or find restic in path
+    let config_dir = app.path().app_config_dir()?;
+    if let Err(err) = fs::create_dir_all(&config_dir) {
+        log::warn!("Não foi possível criar a pasta de configurações: {err}");
+    }
+
+    // Explicit arguments take priority, followed by the saved path and PATH discovery.
     let mut restic_path = None;
     let mut rclone_path = None;
 
     if let Some(arg) = arg_matches.args.get("restic") {
         restic_path = arg.value.as_str().map(PathBuf::from);
         if let Some(ref path) = restic_path {
-            log::info!("Got restic as arg {}", path.to_string_lossy());
+            log::info!(
+                "Restic informado como argumento: {}",
+                path.to_string_lossy()
+            );
         }
     }
     if let Some(arg) = arg_matches.args.get("rclone") {
         rclone_path = arg.value.as_str().map(PathBuf::from);
         if let Some(ref path) = rclone_path {
-            log::info!("Got rclone as arg {}", path.to_string_lossy());
+            log::info!(
+                "rclone informado como argumento: {}",
+                path.to_string_lossy()
+            );
+        }
+    }
+    if restic_path.is_none() {
+        match preferences::load_restic_path(&config_dir) {
+            Ok(path) => restic_path = path,
+            Err(err) => log::warn!("{err}"),
         }
     }
     if restic_path.is_none() {
         if let Ok(restic) = which(restic::RESTIC_EXECTUABLE_NAME) {
             restic_path = Some(restic.clone());
             log::info!(
-                "Found restic binary in PATH at '{}'",
+                "Executável do Restic encontrado na variável PATH em '{}'",
                 restic.to_string_lossy()
             );
         }
@@ -169,13 +194,13 @@ fn initialize_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
             ) {
                 restic_path = Some(restic.clone());
                 log::info!(
-                    "Found restic binary in common PATH at '{}'",
+                    "Executável do Restic encontrado em diretório padrão: '{}'",
                     restic.to_string_lossy()
                 );
             }
         }
         if restic_path.is_none() {
-            log::warn!("Failed to resolve restic binary");
+            log::warn!("Não foi possível localizar o executável do Restic");
         }
     }
 
@@ -189,7 +214,7 @@ fn initialize_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         ) {
             rclone_path = Some(rclone.clone());
             log::info!(
-                "Found rclone binary in common PATH at '{}'",
+                "Executável do rclone encontrado em diretório padrão: '{}'",
                 rclone.to_string_lossy()
             );
         }
@@ -212,7 +237,7 @@ fn initialize_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         .join(app.package_info().name.clone() + "_" + &process::id().to_string());
     if !temp_dir.exists() {
         if let Err(err) = fs::create_dir_all(temp_dir.clone()) {
-            log::warn!("Failed to create temp app directory: {err}");
+            log::warn!("Não foi possível criar a pasta temporária do aplicativo: {err}");
             temp_dir = env::temp_dir();
         }
     }
@@ -224,14 +249,14 @@ fn initialize_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         temp_dir,
     )));
 
-    log::info!("Starting application...");
+    log::info!("Iniciando aplicativo...");
     Ok(())
 }
 
 // -------------------------------------------------------------------------------------------------
 
 fn finalize_app(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    log::info!("Closing application...");
+    log::info!("Encerrando aplicativo...");
     // remove previews temp dir
     let state = app.state::<app::SharedAppState>().get()?;
     fs::remove_dir_all(state.temp_dir())?;
@@ -260,7 +285,7 @@ fn create_application() -> Result<tauri::App, Box<dyn std::error::Error>> {
             if let tauri::WindowEvent::Destroyed = event {
                 let app = window.app_handle();
                 finalize_app(app).unwrap_or_else(|err| {
-                    log::info!("Finalizing application failed with error: {err}");
+                    log::info!("Erro ao encerrar o aplicativo: {err}");
                 });
             }
         })
@@ -279,7 +304,6 @@ fn create_application() -> Result<tauri::App, Box<dyn std::error::Error>> {
             app::open_repository,
             app::get_files,
             app::get_snapshots,
-            app::dump_file,
             app::dump_file_to_temp,
             app::restore_file
         ])

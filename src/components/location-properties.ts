@@ -1,12 +1,12 @@
 import { MobxLitElement } from "@adobe/lit-mobx";
 import { type DialogFilter, open } from "@tauri-apps/plugin-dialog";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { Notification } from "@vaadin/notification";
 import { type CSSResultGroup, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import * as mobx from "mobx";
 
 import { appState } from "../states/app-state";
+import { showNotification } from "../utils/notification";
 import { Location } from "../states/location";
 import { decodeTextData } from "../utils/text-encoding";
 
@@ -37,6 +37,20 @@ const credentialDisplayTypes: Map<string, CredentialDisplayType> = new Map([
   ["GOOGLE_APPLICATION_CREDENTIALS", CredentialDisplayType.File],
   ["RESTIC_REST_USERNAME", CredentialDisplayType.Text],
 ]);
+
+// Display labels only: Restic environment variable names remain unchanged.
+const credentialLabels: Record<string, string> = {
+  AWS_ACCESS_KEY_ID: "ID da chave de acesso da AWS",
+  AWS_SECRET_ACCESS_KEY: "Chave de acesso secreta da AWS",
+  AZURE_ACCOUNT_NAME: "Nome da conta do Azure",
+  AZURE_ACCOUNT_KEY: "Chave da conta do Azure",
+  B2_ACCOUNT_ID: "ID da conta do Backblaze B2",
+  B2_ACCOUNT_KEY: "Chave da conta do Backblaze B2",
+  GOOGLE_PROJECT_ID: "ID do projeto do Google",
+  GOOGLE_APPLICATION_CREDENTIALS: "Arquivo de credenciais do Google",
+  RESTIC_REST_USERNAME: "Usuário do servidor REST",
+  RESTIC_REST_PASSWORD: "Senha do servidor REST",
+};
 
 // Dialog file filters for known file credentials. Defaults to "All files *.*".
 const credentialFileFilters: Map<string, DialogFilter[]> = new Map([
@@ -92,7 +106,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
 
     const locationType = html`
       <vaadin-select
-        label="Type"
+        label="Tipo"
         .items=${locationTypes.map((v) => {
           return { label: v.displayName, value: v.type };
         })}
@@ -106,10 +120,10 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
     let pathLabel: string;
     switch (this._location.prefix) {
       default:
-        pathLabel = "Path";
+        pathLabel = "Caminho";
         break;
       case "rclone":
-        pathLabel = "Remote";
+        pathLabel = "Destino remoto";
         break;
       case "sftp":
       case "rest":
@@ -121,7 +135,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
         pathLabel = "Bucket";
         break;
       case "gs":
-        pathLabel = "Container";
+        pathLabel = "Contêiner";
         break;
     }
 
@@ -147,8 +161,8 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
         </vaadin-text-field>
         ${
           this._location.type === "local" && this.allowEditing
-            ? html`<vaadin-button theme="primary" style="width: 4rem; margin-top: auto;" 
-                    @click=${this._browseLocalRepositoryPath}>Browse</vaadin-button>`
+            ? html`<vaadin-button theme="primary" style="min-width: 7rem; flex-shrink: 0; margin-top: auto;"
+                    @click=${this._browseLocalRepositoryPath}>Procurar</vaadin-button>`
             : nothing
         }
       </vaadin-horizontal-layout>
@@ -158,8 +172,10 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
       switch (credentialDisplayTypes.get(value.name)) {
         default:
           return html`
-              <vaadin-password-field 
-                label=${value.name}
+              <vaadin-password-field
+                .i18n=${{ reveal: "Mostrar senha" }}
+                label=${credentialLabels[value.name] || value.name}
+                title=${value.name}
                 required
                 .disabled=${!this.allowEditing}
                 value=${value.value}
@@ -171,7 +187,8 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
         case CredentialDisplayType.Text:
           return html`
               <vaadin-text-field 
-                label=${value.name}
+                label=${credentialLabels[value.name] || value.name}
+                title=${value.name}
                 required
                 .disabled=${!this.allowEditing}
                 value=${value.value}
@@ -184,7 +201,8 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
               <vaadin-horizontal-layout style="width: 24rem">
                 <vaadin-text-field 
                   style="width: 100%; margin-right: 4px;"
-                  label=${value.name}
+                  label=${credentialLabels[value.name] || value.name}
+                  title=${value.name}
                   required
                   .disabled=${!this.allowEditing}
                   value=${value.value}
@@ -194,8 +212,8 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
                 ></vaadin-text-field>
                 ${
                   this.allowEditing
-                    ? html`<vaadin-button theme="primary" style="width: 4rem; margin-top: auto;" 
-                            @click=${() => this._browseCredentialsPath(value.name)}>Browse</vaadin-button>`
+                    ? html`<vaadin-button theme="primary" style="min-width: 7rem; flex-shrink: 0; margin-top: auto;"
+                            @click=${() => this._browseCredentialsPath(value.name)}>Procurar</vaadin-button>`
                     : nothing
                 }
               </vaadin-horizontal-layout>`;
@@ -207,8 +225,9 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
         ? html`
       <vaadin-horizontal-layout style="width: 24rem">
         <vaadin-password-field
+          .i18n=${{ reveal: "Mostrar senha" }}
           style="width: 100%; margin-right: 4px;"
-          label="Repository Password"
+          label="Senha do repositório"
           required
           .disabled=${!this.allowEditing}
           value=${this._location.password}
@@ -220,8 +239,8 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
         </vaadin-password-field>
         ${
           this.allowEditing
-            ? html`<vaadin-button theme="primary" style="width: 4rem; margin-top: auto;" 
-            @click=${this._readRepositoryPasswordFile}>Read</vaadin-button>`
+            ? html`<vaadin-button theme="primary" style="min-width: 7rem; flex-shrink: 0; margin-top: auto;"
+            @click=${this._readRepositoryPasswordFile}>Ler arquivo</vaadin-button>`
             : nothing
         }
       </vaadin-horizontal-layout>`
@@ -231,7 +250,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
       <vaadin-horizontal-layout style="width: 24rem">
         <vaadin-checkbox 
           id="checkbox" 
-          label="Set no password"
+          label="Usar senha vazia"
           .checked=${this._location.allowEmptyPassword}
           .disabled=${!this.allowEditing}
           @change=${mobx.action((event: CustomEvent) => {
@@ -248,7 +267,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
         <vaadin-form-item style="margin-top: 10.5px;">
           <vaadin-checkbox 
             id="checkbox" 
-            label="Skip TLS certificate verification"
+            label="Ignorar verificação do certificado TLS"
             .checked=${this._location.insecureTls}
             .disabled=${!this.allowEditing}
             @change=${mobx.action((event: CustomEvent) => {
@@ -274,7 +293,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
     open({
       directory: true,
       multiple: false,
-      title: "Please select the root folder of a restic repository",
+      title: "Selecione a pasta raiz de um repositório Restic",
     })
       .then((directory) => {
         if (Array.isArray(directory)) {
@@ -291,10 +310,14 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
         }
       })
       .catch((err) => {
-        Notification.show(`Failed to open file dialog: '${err.message || err}'`, {
-          position: "bottom-center",
-          theme: "error",
-        });
+        showNotification(
+          `Não foi possível abrir a janela de seleção de arquivos: '${err.message || err}'`,
+          {
+            position: "bottom-center",
+            theme: "error",
+            duration: 3000,
+          },
+        );
       });
   }
 
@@ -303,7 +326,7 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
       directory: false,
       multiple: false,
       filters: credentialFileFilters.get(credential_name),
-      title: "Please select a google application credentials JSON file",
+      title: "Selecione o arquivo JSON de credenciais do Google",
     })
       .then((file) => {
         if (Array.isArray(file)) {
@@ -325,17 +348,21 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
         }
       })
       .catch((err) => {
-        Notification.show(`Failed to open file dialog: '${err.message || err}'`, {
-          position: "bottom-center",
-          theme: "error",
-        });
+        showNotification(
+          `Não foi possível abrir a janela de seleção de arquivos: '${err.message || err}'`,
+          {
+            position: "bottom-center",
+            theme: "error",
+            duration: 3000,
+          },
+        );
       });
   }
 
   private _readRepositoryPasswordFile() {
     open({
       multiple: false,
-      title: "Select file to read password from",
+      title: "Selecione o arquivo que contém a senha do repositório",
       directory: false,
     })
       .then(
@@ -357,19 +384,27 @@ export class ResticBrowserLocationProperties extends MobxLitElement {
                 })(fileContent);
               })
               .catch((err) => {
-                Notification.show(`Failed to read password file: '${err.message || err}'`, {
-                  position: "bottom-center",
-                  theme: "error",
-                });
+                showNotification(
+                  `Não foi possível ler o arquivo de senha: '${err.message || err}'`,
+                  {
+                    position: "bottom-center",
+                    theme: "error",
+                    duration: 3000,
+                  },
+                );
               });
           }
         }),
       )
       .catch((err) => {
-        Notification.show(`Failed to open file dialog: '${err.message || err}'`, {
-          position: "bottom-center",
-          theme: "error",
-        });
+        showNotification(
+          `Não foi possível abrir a janela de seleção de arquivos: '${err.message || err}'`,
+          {
+            position: "bottom-center",
+            theme: "error",
+            duration: 3000,
+          },
+        );
       });
   }
 }

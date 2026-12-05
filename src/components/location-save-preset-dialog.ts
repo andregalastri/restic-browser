@@ -39,7 +39,7 @@ export class ResticBrowserLocationSavePresetDialog extends LitElement {
     const dialogLayout = html`
       <vaadin-vertical-layout id="dialogContent">
         <vaadin-text-field 
-          label="Preset Name"
+          label="Nome do perfil"
           style="width: 100%;"
           required
           autofocus
@@ -50,7 +50,7 @@ export class ResticBrowserLocationSavePresetDialog extends LitElement {
         ></vaadin-text-field>
         <vaadin-checkbox 
           id="checkbox" 
-          label="Save Password (not recommended)"
+          label="Salvar senhas (não recomendado)"
           .checked=${this._savePasswords}
           @change=${(event: CustomEvent) => {
             this._savePasswords = (event.target as HTMLInputElement).checked;
@@ -63,18 +63,18 @@ export class ResticBrowserLocationSavePresetDialog extends LitElement {
       <vaadin-horizontal-layout id="footerContent">
         <div style="flex-grow: 1"></div>
         <vaadin-button @click=${this._handleDialogCancel}>
-          Cancel 
+          Cancelar
         </vaadin-button>
         <div style="width: 0.5rem"></div>
         <vaadin-button theme="primary" @click=${this._handleDialogClose}>
-          Okay
+          Confirmar
         </vaadin-button>
       </vaadin-horizontal-layout>
     `;
 
     return html`
       <vaadin-dialog 
-        header-title="Save new Preset"
+        header-title="Salvar novo perfil"
         .opened=${true}
         .noCloseOnOutsideClick=${true}
         @opened-changed=${(event: CustomEvent) => {

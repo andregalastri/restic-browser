@@ -129,9 +129,9 @@ export class FileListDataProvider {
           sensitivity: "base",
         };
         if (sortOrder.direction === "asc") {
-          return a.name.localeCompare(b.name, undefined, options);
+          return a.name.localeCompare(b.name, "pt-BR", options);
         } else {
-          return b.name.localeCompare(a.name, undefined, options);
+          return b.name.localeCompare(a.name, "pt-BR", options);
         }
       } else {
         // apply custom sorting

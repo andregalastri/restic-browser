@@ -100,7 +100,7 @@ impl Program {
         let command_group = command_group.into();
         if let Some(command_group) = command_group {
             if let Err(err) = terminate_all_commands_in_group(command_group) {
-                log::error!("Failed to kill process childs: {err}");
+                log::error!("Não foi possível encerrar os processos filhos: {err}");
             }
         }
         // start a new restic command
@@ -117,14 +117,14 @@ impl Program {
         let child_id = child.id();
         if let Some(command_group) = command_group {
             if let Err(err) = add_command_to_group(command_group, child_id) {
-                log::error!("Failed to add process child: {err}");
+                log::error!("Não foi possível registrar o processo filho: {err}");
             }
         }
         // unregister child id with command group
         defer! {
             if let Some(command_group) = command_group {
                 if let Err(err) = remove_command_from_group(command_group, child_id) {
-                    log::error!("Failed to remove process child: {err}");
+                    log::error!("Não foi possível remover o registro do processo filho: {err}");
                 }
             }
         }
@@ -153,7 +153,7 @@ impl Program {
         let command_group = command_group.into();
         if let Some(command_group) = command_group {
             if let Err(err) = terminate_all_commands_in_group(command_group) {
-                log::error!("Failed to kill process childs: {err}");
+                log::error!("Não foi possível encerrar os processos filhos: {err}");
             }
         }
         // start a new restic command
@@ -170,14 +170,14 @@ impl Program {
         let child_id = child.id();
         if let Some(command_group) = command_group {
             if let Err(err) = add_command_to_group(command_group, child_id) {
-                log::error!("Failed to add process child: {err}");
+                log::error!("Não foi possível registrar o processo filho: {err}");
             }
         }
         // unregister child id with command group
         defer! {
             if let Some(command_group) = command_group {
                 if let Err(err) = remove_command_from_group(command_group, child_id) {
-                    log::error!("Failed to remove process child: {err}");
+                    log::error!("Não foi possível remover o registro do processo filho: {err}");
                 }
             }
         }
@@ -205,7 +205,7 @@ impl Program {
                 args.push(Cow::Borrowed(OsStr::new("--option")));
                 args.push(Cow::Owned(OsString::from(format!(
                     "rclone.program={}",
-                    &rclone_path.to_str().unwrap_or("[invalid path]")
+                    &rclone_path.to_str().unwrap_or("[caminho inválido]")
                 ))));
             }
         }
@@ -253,13 +253,13 @@ impl Program {
     fn handle_run_error<S: AsRef<OsStr> + std::fmt::Debug>(args: &[S], output: &Output) -> String {
         // guess if this is a command which got aborted
         if process_was_terminated(&output.status) {
-            log::info!("Restic '{:?}' command got aborted", args);
-            return "Command got aborted".to_string();
+            log::info!("O comando do Restic '{:?}' foi cancelado", args);
+            return "O comando foi cancelado".to_string();
         }
         // else log and return stderr as it is
         let stderr = std::str::from_utf8(&output.stderr).unwrap_or("");
         log::warn!(
-            "Restic '{:?}' command failed with status {}:\n{}",
+            "O comando do Restic '{:?}' falhou com o código {}:\n{}",
             args,
             output.status,
             stderr
@@ -283,18 +283,21 @@ impl Program {
                         match lenient_semver::parse(version_str) {
                             Ok(version) => return Some(version),
                             Err(err) => log::warn!(
-                                "Failed to parse version info from restic binary: {}",
+                                "Não foi possível interpretar a versão do executável do Restic: {}",
                                 err
                             ),
                         }
                     }
                 } else {
                     let stderr = std::str::from_utf8(&output.stderr).unwrap_or("");
-                    log::warn!("Failed to read version info from restic binary: {}", stderr);
+                    log::warn!(
+                        "Não foi possível consultar a versão do executável do Restic: {}",
+                        stderr
+                    );
                 }
             }
             Err(err) => {
-                log::warn!("Failed to read version info from restic binary: {err}");
+                log::warn!("Não foi possível consultar a versão do executável do Restic: {err}");
             }
         }
         None

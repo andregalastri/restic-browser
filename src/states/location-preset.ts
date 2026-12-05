@@ -12,8 +12,10 @@ import { Location } from "./location";
  */
 
 export class LocationPreset {
+  id: string = crypto.randomUUID();
+
   @mobx.observable
-  name: string = "New Location";
+  name: string = "Nova conexão";
 
   @mobx.observable
   location: Location = new Location();
@@ -24,7 +26,10 @@ export class LocationPreset {
 
   // assign from JSON
   fromJSON(json: any) {
-    const name = (json["name"] as string) || "Untitled Preset";
+    if (typeof json["id"] === "string" && json["id"]) {
+      this.id = json["id"];
+    }
+    const name = (json["name"] as string) || "Perfil sem nome";
     const location = new restic.Location(json["location"]);
     this.name = name;
     this.location.setFromResticLocation(location);
@@ -33,6 +38,7 @@ export class LocationPreset {
   // convert to JSON
   toJSON(): any {
     return {
+      id: this.id,
       name: this.name,
       location: new restic.Location(this.location),
     };
@@ -41,7 +47,7 @@ export class LocationPreset {
   // reset all location properties
   @mobx.action
   reset(): void {
-    this.name = "Untitled";
+    this.name = "Sem nome";
     this.location.reset();
   }
 }

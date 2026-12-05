@@ -103,7 +103,7 @@ export class Location {
     // find matching location type
     const locationInfo = appState.supportedLocationTypes.find((v) => v.prefix === location.prefix);
     if (!locationInfo) {
-      throw Error(`Unexpected/unsupported location prefix: '${location.prefix}'`);
+      throw Error(`Prefixo de conexão inválido ou não compatível: '${location.prefix}'`);
     }
     // apply repository path and password
     this.type = locationInfo.type;

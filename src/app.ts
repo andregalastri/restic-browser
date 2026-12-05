@@ -9,6 +9,7 @@ import "./components/app-header";
 import "./components/file-list";
 import "./components/snapshot-list";
 import "./components/location-dialog";
+import "./components/location-password-dialog";
 import "./components/error-message";
 
 import "@vaadin/vertical-layout";
@@ -22,18 +23,6 @@ import "@vaadin/split-layout";
 export class ResticBrowserApp extends MobxLitElement {
   @state()
   private _showLocationDialog: boolean = false;
-
-  constructor() {
-    super();
-    this._keyDownHandler = this._keyDownHandler.bind(this);
-  }
-
-  private _keyDownHandler(event: KeyboardEvent) {
-    if (event.ctrlKey && event.key === "o") {
-      this._showLocationDialog = true;
-      event.preventDefault();
-    }
-  }
 
   static styles = css`
     #layout {
@@ -66,17 +55,22 @@ export class ResticBrowserApp extends MobxLitElement {
     }
   `;
 
-  connectedCallback(): void {
-    super.connectedCallback();
-    document.body.addEventListener("keydown", this._keyDownHandler);
-  }
-
-  disconnectedCallback(): void {
-    super.disconnectedCallback();
-    document.body.removeEventListener("keydown", this._keyDownHandler);
-  }
-
   render() {
+    if (appState.needsRepositoryPassword) {
+      return html`
+        <restic-browser-location-password-dialog
+          .onClose=${(password: string) => {
+            appState.setRepositoryPassword(password);
+            appState.setNeedsRepositoryPassword(false);
+            appState.openRepository();
+          }}
+          .onCancel=${() => {
+            appState.setNeedsRepositoryPassword(false);
+            this._showLocationDialog = true;
+          }}>
+        </restic-browser-location-password-dialog>
+      `;
+    }
     if (this._showLocationDialog) {
       // repository location dialog
       return html`
@@ -106,8 +100,8 @@ export class ResticBrowserApp extends MobxLitElement {
       // repository error
       if (appState.repoError || !appState.repoLocation.path) {
         const errorMessage = appState.repoError
-          ? `Failed to open repository: ${appState.repoError}`
-          : "No repository selected";
+          ? `Não foi possível abrir o repositório: ${appState.repoError}`
+          : "Nenhum repositório selecionado";
         return html`
           <vaadin-vertical-layout id="layout">
             ${appHeader}

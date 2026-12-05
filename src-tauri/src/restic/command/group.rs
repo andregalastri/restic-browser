@@ -18,7 +18,7 @@ fn terminate_process_with_id(pid: u32) -> Result<(), String> {
             System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE},
         },
     };
-    log::info!("Killing process with PID {pid}");
+    log::info!("Encerrando processo com PID {pid}");
 
     unsafe {
         // Open the process handle with intent to terminate
@@ -26,7 +26,7 @@ fn terminate_process_with_id(pid: u32) -> Result<(), String> {
         if handle.is_null() {
             let error: WIN32_ERROR = GetLastError();
             return Err(format!(
-                "Failed to obtain handle to process {pid}: {error:#x}",
+                "Não foi possível obter acesso ao processo {pid}: {error:#x}",
             ));
         }
         // Terminate the process
@@ -35,7 +35,9 @@ fn terminate_process_with_id(pid: u32) -> Result<(), String> {
         CloseHandle(handle);
         if result == FALSE {
             let error: WIN32_ERROR = GetLastError();
-            return Err(format!("Failed to terminate process {pid}: {error:#x}"));
+            return Err(format!(
+                "Não foi possível encerrar o processo {pid}: {error:#x}"
+            ));
         }
     }
     Ok(())
@@ -47,7 +49,7 @@ fn terminate_process_with_id(pid: u32) -> Result<(), String> {
         sys::signal::{self, Signal},
         unistd::Pid,
     };
-    log::info!("Killing process with PID {}", pid);
+    log::info!("Encerrando processo com PID {}", pid);
     signal::kill(Pid::from_raw(pid as i32), Signal::SIGTERM).map_err(|err| err.to_string())
 }
 
@@ -90,13 +92,17 @@ pub fn terminate_all_commands_in_group(command_group: &str) -> Result<(), String
     };
     if !running_child_ids.is_empty() {
         log::debug!(
-            "Terminating {} processes in group '{}'...",
+            "Encerrando {} processos do grupo '{}'...",
             running_child_ids.len(),
             command_group
         );
         for child_id in running_child_ids {
             if let Err(err) = terminate_process_with_id(child_id) {
-                log::warn!("Failed to kill command with PID {}: {}", child_id, err);
+                log::warn!(
+                    "Não foi possível encerrar o comando com PID {}: {}",
+                    child_id,
+                    err
+                );
             }
         }
     }
@@ -105,7 +111,7 @@ pub fn terminate_all_commands_in_group(command_group: &str) -> Result<(), String
 
 /// Register the given child it with a command group.
 pub fn add_command_to_group(command_group: &str, child_id: u32) -> Result<(), String> {
-    log::debug!("Process in group '{command_group}' with PID '{child_id}' started...");
+    log::debug!("Processo do grupo '{command_group}' com PID '{child_id}' iniciado...");
     let mut running_child_ids = RUNNING_RESTIC_COMMANDS
         .write()
         .map_err(|err| err.to_string())?;
@@ -119,7 +125,7 @@ pub fn add_command_to_group(command_group: &str, child_id: u32) -> Result<(), St
 
 // Unregister the given child from a command group.
 pub fn remove_command_from_group(command_group: &str, child_id: u32) -> Result<(), String> {
-    log::debug!("Process in group '{command_group}' with PID '{child_id}' finished");
+    log::debug!("Processo do grupo '{command_group}' com PID '{child_id}' encerrado");
     let mut running_child_ids = RUNNING_RESTIC_COMMANDS
         .write()
         .map_err(|err| err.to_string())?;

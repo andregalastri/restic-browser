@@ -9,7 +9,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test:recovery": "node scripts/test-recovery.mjs",
+    "test:preferences": "node scripts/test-preferences.mjs"
   },
   "dependencies": {
     "@adobe/lit-mobx": "^2.2",
